@@ -1,0 +1,233 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Staff and adopter accounts. Better Auth owns the credential tables.
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  role          String    @default("ADOPTER")
+  banned        Boolean   @default(false)
+  banReason     String?
+  banExpires    DateTime?
+  phone         String?
+  sessions      Session[]
+  accounts      Account[]
+  dogs          Dog[]           @relation("DogAdopter")
+  files         StoredFile[]
+  updates       DogUpdate[]
+  applications  Application[]
+}
+
+model Session {
+  id             String   @id
+  expiresAt      DateTime
+  token          String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  ipAddress      String?
+  userAgent      String?
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  impersonatedBy String?
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model Dog {
+  id            String              @id @default(cuid())
+  name          String
+  breed         String
+  ageLabel      String
+  sex           String
+  weightLbs     Float?
+  altered       String
+  microchip     String?
+  intakeDate    DateTime
+  status        String
+  publicBio     String              @default("")
+  staffNotes    String              @default("")
+  fosterName    String?
+  fosterPhone   String?
+  adopterEmail  String?
+  adopterId     String?
+  adopter       User?               @relation("DogAdopter", fields: [adopterId], references: [id], onDelete: SetNull)
+  isSample      Boolean             @default(false)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  photos        DogPhoto[]
+  records       MedicalRecord[]
+  contract      Contract?
+  updates       DogUpdate[]
+  applications  Application[]
+  envelopes     DocusignEnvelope[]
+
+  @@index([status])
+  @@index([adopterId])
+  @@index([adopterEmail])
+}
+
+model StoredFile {
+  id           String         @id @default(cuid())
+  storageKey   String         @unique
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  uploadedById String?
+  uploadedBy   User?          @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime       @default(now())
+  dogPhotos    DogPhoto[]
+  records      MedicalRecord[]
+  contracts    Contract[]
+  updatePhotos UpdatePhoto[]
+}
+
+model DogPhoto {
+  id        String     @id @default(cuid())
+  dogId     String
+  dog       Dog        @relation(fields: [dogId], references: [id], onDelete: Cascade)
+  fileId    String
+  file      StoredFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  caption   String     @default("")
+  isPrimary Boolean    @default(false)
+  isPublic  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+
+  @@index([dogId])
+}
+
+model MedicalRecord {
+  id         String     @id @default(cuid())
+  dogId      String
+  dog        Dog        @relation(fields: [dogId], references: [id], onDelete: Cascade)
+  fileId     String
+  file       StoredFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  title      String
+  category   String
+  notes      String     @default("")
+  recordDate DateTime?
+  createdAt  DateTime   @default(now())
+
+  @@index([dogId])
+}
+
+model Contract {
+  id                 String      @id @default(cuid())
+  dogId              String      @unique
+  dog                Dog         @relation(fields: [dogId], references: [id], onDelete: Cascade)
+  fileId             String?
+  file               StoredFile? @relation(fields: [fileId], references: [id])
+  signerName         String
+  signerEmail        String
+  source             String
+  docusignEnvelopeId String?
+  signedAt           DateTime?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  @@index([signerEmail])
+}
+
+model Application {
+  id           String   @id @default(cuid())
+  adopterName  String
+  adopterEmail String
+  phone        String   @default("")
+  address      String   @default("")
+  dogInterest  String   @default("")
+  dogId        String?
+  dog          Dog?     @relation(fields: [dogId], references: [id], onDelete: SetNull)
+  household    String   @default("")
+  otherPets    String   @default("")
+  experience   String   @default("")
+  message      String   @default("")
+  extraJson    String   @default("{}")
+  warnings     String   @default("")
+  rawEmail     String   @default("")
+  rawHash      String?  @unique
+  status       String   @default("NEW")
+  adopterId    String?
+  adopter      User?    @relation(fields: [adopterId], references: [id], onDelete: SetNull)
+  source       String   @default("godaddy-email")
+  createdAt    DateTime @default(now())
+
+  @@index([adopterEmail])
+  @@index([status])
+}
+
+model DogUpdate {
+  id         String        @id @default(cuid())
+  dogId      String
+  dog        Dog           @relation(fields: [dogId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     User          @relation(fields: [authorId], references: [id])
+  body       String
+  visibility String        @default("PRIVATE")
+  createdAt  DateTime      @default(now())
+  photos     UpdatePhoto[]
+
+  @@index([dogId])
+}
+
+model UpdatePhoto {
+  id       String     @id @default(cuid())
+  updateId String
+  update   DogUpdate  @relation(fields: [updateId], references: [id], onDelete: Cascade)
+  fileId   String
+  file     StoredFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+}
+
+/// Completed DocuSign envelopes pulled by the sync service, matched on signer name and email.
+model DocusignEnvelope {
+  id           String    @id @default(cuid())
+  envelopeId   String    @unique
+  subject      String    @default("")
+  signerName   String    @default("")
+  signerEmail  String    @default("")
+  completedAt  DateTime?
+  matchStatus  String
+  dogId        String?
+  dog          Dog?      @relation(fields: [dogId], references: [id], onDelete: SetNull)
+  detail       String    @default("")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([signerEmail])
+}
