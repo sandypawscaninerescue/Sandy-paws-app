@@ -2,10 +2,13 @@
   "name": "sandy-paws",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev --port 43123 --hostname 0.0.0.0",
-    "build": "prisma generate && next build",
-    "start": "next start --port 43123 --hostname 0.0.0.0",
+    "build": "prisma generate && prisma migrate deploy && next build",
+    "start": "next start --hostname 0.0.0.0 --port ${PORT:-43123}",
     "lint": "eslint",
     "test": "tsx --test src/lib/access.test.ts src/lib/applications/parse-godaddy-email.test.ts src/lib/docusign/match.test.ts src/lib/docusign/config.test.ts src/lib/storage.test.ts",
     "db:migrate": "prisma migrate dev",
@@ -26,6 +29,7 @@
     "jose": "^6.2.17",
     "lucide-react": "^1.72.0",
     "next": "16.4.6",
+    "prisma": "^6.19.3",
     "next-themes": "^0.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -41,7 +45,6 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
-    "prisma": "^6.19.3",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5"

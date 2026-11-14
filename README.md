@@ -233,8 +233,8 @@ STAFF_NAME="Mara Ellis" STAFF_EMAIL="mara@example.com" STAFF_PASSWORD="a-long-pa
 
 1. Push this project to a Git host Render can see.
 2. New → **Web Service**. Pick the repo. Runtime **Node**.
-3. Build command: `npm install && npx prisma generate && npm run build`
-4. Start command: `npm start`
+3. Build command: `npm ci --include=dev && npm run build` (this runs `prisma generate`, `prisma migrate deploy`, and `next build`). A `render.yaml` in the repo sets the free plan and runs migrations again just before start.
+4. Start command: `npm start` (listens on Render’s `$PORT`)
 5. Instance type: **Free**.
 6. Add the environment variables from step 5. Render gives you a URL. Put that URL in `BETTER_AUTH_URL` and redeploy once.
 7. The free service sleeps when nobody visits. The first click after a quiet spell is slow, then it is normal.
