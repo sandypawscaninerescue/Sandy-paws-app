@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/db";
-import { deleteObject, putObject } from "@/lib/storage";
+import { deleteObject, putObject, type StorageBucket } from "@/lib/storage";
+
+export type { StorageBucket };
 
 const MIME_EXT: Record<string, string> = {
   "image/jpeg": ".jpg",
@@ -28,6 +30,7 @@ export async function storeBytes(options: {
   originalName: string;
   mimeType: string;
   uploadedById?: string | null;
+  bucket?: StorageBucket;
 }) {
   const ext = MIME_EXT[options.mimeType];
   if (!ext) {
@@ -39,10 +42,12 @@ export async function storeBytes(options: {
   if (options.bytes.length > MAX_UPLOAD_BYTES) {
     throw new Error("Files need to be 10 MB or smaller.");
   }
+  const bucket = options.bucket ?? "photos";
   const key = `${new Date().getUTCFullYear()}/${crypto.randomUUID()}${ext}`;
-  await putObject(key, options.bytes);
+  await putObject(bucket, key, options.bytes, options.mimeType);
   return prisma.storedFile.create({
     data: {
+      bucket,
       storageKey: key,
       originalName: sanitizeFilename(options.originalName),
       mimeType: options.mimeType,
@@ -52,7 +57,7 @@ export async function storeBytes(options: {
   });
 }
 
-export async function storeUploadedFile(file: File, uploadedById?: string | null) {
+export async function storeUploadedFile(file: File, uploadedById?: string | null, bucket: StorageBucket = "photos") {
   if (!(file instanceof File) || file.size === 0) {
     throw new Error("Choose a file to upload.");
   }
@@ -62,6 +67,7 @@ export async function storeUploadedFile(file: File, uploadedById?: string | null
     originalName: file.name || "upload",
     mimeType: file.type || "application/octet-stream",
     uploadedById,
+    bucket,
   });
 }
 
@@ -75,5 +81,5 @@ export async function deleteStoredFile(fileId: string) {
   const file = await prisma.storedFile.findUnique({ where: { id: fileId } });
   if (!file) return;
   await prisma.storedFile.delete({ where: { id: fileId } });
-  await deleteObject(file.storageKey);
+  await deleteObject(file.bucket, file.storageKey);
 }

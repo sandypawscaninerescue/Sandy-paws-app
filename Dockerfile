@@ -17,7 +17,6 @@ ENV PORT=43123
 ENV HOSTNAME=0.0.0.0
 EXPOSE 43123
 
-# Mount a volume at /data and set:
-#   DATABASE_URL=file:/data/sandypaws.db
-#   STORAGE_LOCAL_DIR=/data/storage
+# DATABASE_URL and DIRECT_URL point at Postgres. Files live in Supabase Storage.
+# This image does not keep a database or an upload folder on disk.
 CMD ["sh", "-c", "npx prisma migrate deploy && npm start"]

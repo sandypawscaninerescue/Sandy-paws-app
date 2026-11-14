@@ -7,24 +7,35 @@ export type DocusignConfig = {
   oauthBasePath: string;
 };
 
-const REQUIRED = [
-  "DOCUSIGN_INTEGRATION_KEY",
-  "DOCUSIGN_USER_ID",
-  "DOCUSIGN_ACCOUNT_ID",
-  "DOCUSIGN_RSA_PRIVATE_KEY",
-] as const;
+/**
+ * Accept a full PEM, or a one-line base64 body with no headers.
+ * A bare body is wrapped as an RSA private key with 64-character lines.
+ */
+export function normalizeDocuSignPrivateKey(raw: string) {
+  const trimmed = raw.trim().replace(/\\n/g, "\n");
+  if (trimmed.includes("BEGIN")) return trimmed.endsWith("\n") ? trimmed : `${trimmed}\n`;
+  const body = trimmed.replace(/\s+/g, "");
+  const lines = body.match(/.{1,64}/g) ?? [];
+  return `-----BEGIN RSA PRIVATE KEY-----\n${lines.join("\n")}\n-----END RSA PRIVATE KEY-----\n`;
+}
 
 export function getDocusignConfig():
   | { configured: false; missing: string[] }
   | ({ configured: true } & DocusignConfig) {
-  const missing = REQUIRED.filter((name) => !process.env[name]?.trim());
+  const privateKeyRaw = process.env.DOCUSIGN_PRIVATE_KEY?.trim() || process.env.DOCUSIGN_RSA_PRIVATE_KEY?.trim() || "";
+  const missing = [
+    process.env.DOCUSIGN_INTEGRATION_KEY?.trim() ? "" : "DOCUSIGN_INTEGRATION_KEY",
+    process.env.DOCUSIGN_USER_ID?.trim() ? "" : "DOCUSIGN_USER_ID",
+    process.env.DOCUSIGN_ACCOUNT_ID?.trim() ? "" : "DOCUSIGN_ACCOUNT_ID",
+    privateKeyRaw ? "" : "DOCUSIGN_PRIVATE_KEY",
+  ].filter(Boolean);
   if (missing.length > 0) return { configured: false, missing };
   return {
     configured: true,
     integrationKey: process.env.DOCUSIGN_INTEGRATION_KEY!.trim(),
     userId: process.env.DOCUSIGN_USER_ID!.trim(),
     accountId: process.env.DOCUSIGN_ACCOUNT_ID!.trim(),
-    rsaPrivateKey: process.env.DOCUSIGN_RSA_PRIVATE_KEY!.replace(/\\n/g, "\n"),
+    rsaPrivateKey: normalizeDocuSignPrivateKey(privateKeyRaw),
     basePath: (process.env.DOCUSIGN_BASE_PATH || "https://demo.docusign.net/restapi").replace(/\/$/, ""),
     oauthBasePath: (process.env.DOCUSIGN_OAUTH_BASE_PATH || "https://account-d.docusign.com").replace(/\/$/, ""),
   };

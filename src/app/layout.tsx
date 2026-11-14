@@ -17,6 +17,8 @@ const fraunces = Fraunces({
   variable: "--font-fraunces",
 });
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: {
     default: "Sandy Paws Canine Rescue",

@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 import { safeNextPath } from "@/lib/format";
 import { linkRecordsForUser } from "@/lib/link-adopter";
 import { getCurrentUser } from "@/lib/session";
+import { createStaffAccount } from "@/lib/staff-account";
 import { type ActionState, textField } from "@/lib/validators";
 
 function authMessage(error: unknown, fallback: string) {
@@ -34,6 +35,22 @@ export async function signIn(_prev: ActionState, formData: FormData): Promise<Ac
   const user = await prisma.user.findUnique({ where: { email } });
   if (user) await linkRecordsForUser(user);
   redirect(safeNextPath(next, user?.role ?? "ADOPTER"));
+}
+
+export async function createFirstStaff(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const existing = await prisma.user.count();
+  if (existing > 0) return { error: "This rescue already has a login. Use the sign-in page." };
+  const result = await createStaffAccount({
+    name: textField(formData, "name"),
+    email: textField(formData, "email"),
+    password: textField(formData, "password"),
+  });
+  if (!result.ok) return { error: result.error };
+  await auth.api.signInEmail({
+    body: { email: result.email, password: textField(formData, "password") },
+    headers: await headers(),
+  });
+  redirect("/staff");
 }
 
 export async function signUp(_prev: ActionState, formData: FormData): Promise<ActionState> {

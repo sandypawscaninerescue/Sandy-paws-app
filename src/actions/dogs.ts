@@ -105,7 +105,7 @@ export async function uploadPhotos(_prev: ActionState, formData: FormData): Prom
   try {
     for (const [index, file] of files.entries()) {
       if (!file.type.startsWith("image/")) return { error: "Profile photos need to be images." };
-      const stored = await storeUploadedFile(file, user.id);
+      const stored = await storeUploadedFile(file, user.id, "photos");
       await prisma.dogPhoto.create({
         data: {
           dogId,
@@ -161,7 +161,7 @@ export async function uploadRecord(_prev: ActionState, formData: FormData): Prom
   const file = filesFromForm(formData, "file")[0];
   if (!file) return { error: "Choose a PDF or a photo of the record." };
   try {
-    const stored = await storeUploadedFile(file, user.id);
+    const stored = await storeUploadedFile(file, user.id, "records");
     await prisma.medicalRecord.create({
       data: {
         dogId,
@@ -208,7 +208,7 @@ export async function saveContract(_prev: ActionState, formData: FormData): Prom
     const previousFileId = dog.contract?.fileId ?? null;
     let fileId = previousFileId;
     if (file) {
-      const stored = await storeUploadedFile(file, user.id);
+      const stored = await storeUploadedFile(file, user.id, "contracts");
       fileId = stored.id;
     }
     const contractData = {
@@ -259,7 +259,7 @@ export async function postUpdate(_prev: ActionState, formData: FormData): Promis
     });
     for (const photo of photos) {
       if (!photo.type.startsWith("image/")) return { error: "Updates can include image files." };
-      const stored = await storeUploadedFile(photo, user.id);
+      const stored = await storeUploadedFile(photo, user.id, "photos");
       await prisma.updatePhoto.create({ data: { updateId: update.id, fileId: stored.id } });
     }
   } catch (error) {

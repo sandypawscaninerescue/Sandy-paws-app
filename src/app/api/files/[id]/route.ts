@@ -39,7 +39,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   if (!canViewFile(user, links)) {
     return new NextResponse(user ? "Forbidden" : "Not found", { status: user ? 403 : 404 });
   }
-  const bytes = await getObject(file.storageKey);
+  const bytes = await getObject(file.bucket, file.storageKey);
   if (!bytes) return new NextResponse("Not found", { status: 404 });
   const filename = sanitizeFilename(file.originalName);
   const disposition = file.mimeType === "application/pdf" ? "attachment" : "inline";

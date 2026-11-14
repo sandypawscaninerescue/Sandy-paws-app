@@ -4,8 +4,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 /// Staff and adopter accounts. Better Auth owns the credential tables.
@@ -106,6 +107,7 @@ model Dog {
 
 model StoredFile {
   id           String         @id @default(cuid())
+  bucket       String         @default("photos")
   storageKey   String         @unique
   originalName String
   mimeType     String

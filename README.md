@@ -2,7 +2,7 @@
 
 A small web app for Sandy Paws, a foster-based dog rescue in Fort Lauderdale and Davie. Staff keep dog profiles, vet records, adoption applications, and signed contracts. Adopters sign in and see only their own dog and documents.
 
-The dogs, people, and files shipped with the app are fictional sample data.
+Sample dogs are optional. A new production site starts empty. Run `npm run db:seed` only when you want the fictional dogs for practice.
 
 ## What you can do
 
@@ -19,27 +19,37 @@ Staff (`ADMIN`) see everything. Adopters see only dogs linked to their email.
 
 - Next.js, React, TypeScript, Tailwind, shadcn/ui
 - Better Auth for email-and-password sessions
-- Prisma and SQLite
-- Files on local disk, behind `/api/files/[id]`
+- Prisma and Postgres (Supabase on the free plan)
+- Photos, records, and contracts in private Supabase Storage buckets, served only after the app checks who is asking
 
-SQLite and a local upload folder fit a single small server. They do not fit a multi-instance host unless you move the database and the files onto persistent disks.
+Nothing important is stored on the server’s disk, so a free host that forgets its files between requests is fine.
 
 ## Run it locally
 
-Requires Node.js 22.
+Requires Node.js 22 and Postgres.
 
 ```bash
 npm install
 cp .env.example .env
-# Put real values in BETTER_AUTH_SECRET and INGEST_SECRET.
-npx prisma migrate dev
-npm run db:seed
+# Point DATABASE_URL and DIRECT_URL at your Postgres database.
+# Leave STORAGE_DRIVER=local until you are ready for Supabase.
+npx prisma migrate deploy
 npm run dev
 ```
 
-Open http://127.0.0.1:43123
+Open http://127.0.0.1:43123 and go to `/setup` to create the first staff login.
+
+To practice with fictional dogs instead:
+
+```bash
+npm run db:seed
+```
+
+Do not run the seed on the live rescue site.
 
 ### Sample logins
+
+These accounts exist only after `npm run db:seed`. They are not created on a clean production database.
 
 | Who | Email | Password |
 | --- | --- | --- |
@@ -52,15 +62,21 @@ Sam Okonkwo’s application for Mango is already imported and has no login yet. 
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | yes | SQLite URL. `file:./dev.db` is stored in the `prisma/` folder. On a server, use an absolute path such as `file:/data/sandypaws.db` |
+| `DATABASE_URL` | yes | Postgres connection string. On Supabase, use the pooler URL (port 6543) with `?pgbouncer=true` |
+| `DIRECT_URL` | yes | Direct Postgres URL for migrations (Supabase port 5432). Locally this can match `DATABASE_URL` |
 | `BETTER_AUTH_SECRET` | yes | Signs session cookies. `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | yes | Public origin, no trailing slash |
 | `INGEST_SECRET` | yes, before the ingest URL is reachable | Bearer token for the application endpoint |
-| `STORAGE_LOCAL_DIR` | no | Upload directory. Default `./storage` |
+| `STORAGE_DRIVER` | yes in production | `supabase` on the host. `local` only on a computer you control |
+| `SUPABASE_URL` | yes in production | Project URL, like `https://abcd.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | yes in production | Secret key. Server only. Never put this in a public setting |
+| `SUPABASE_BUCKET_PHOTOS` | no | Defaults to `photos` |
+| `SUPABASE_BUCKET_RECORDS` | no | Defaults to `records` |
+| `SUPABASE_BUCKET_CONTRACTS` | no | Defaults to `contracts` |
 | `DOCUSIGN_INTEGRATION_KEY` | no | DocuSign app integration key |
 | `DOCUSIGN_USER_ID` | no | API username (GUID) to impersonate |
 | `DOCUSIGN_ACCOUNT_ID` | no | Account GUID |
-| `DOCUSIGN_RSA_PRIVATE_KEY` | no | RSA private key. Use `\n` for line breaks |
+| `DOCUSIGN_PRIVATE_KEY` | no | Full PEM, or the base64 body on one line. The app adds the RSA headers if they are missing |
 | `DOCUSIGN_BASE_PATH` | no | Default `https://demo.docusign.net/restapi` |
 | `DOCUSIGN_OAUTH_BASE_PATH` | no | Default `https://account-d.docusign.com` |
 | `GMAIL_CLIENT_ID` | no | Google OAuth client for the optional Gmail import |
@@ -128,44 +144,130 @@ To turn the pull on:
 
 Unmatched envelopes stay on that page so staff can attach one to a dog by hand. That downloads the PDF and marks the dog adopted.
 
-## Deploy
+## Free hosting
 
-Run it as one Node process with a persistent disk for the database and `storage/`.
+Use Supabase for the database and the files, and a free web host for the app. The recommended free host for this rescue is **Render**, because volunteers upload PDFs and Render’s free web service accepts those uploads. Vercel’s free Hobby plan is also fine for a small site, with one limit called out below. Connecting this Cursor project to Vercel needs an Origin namespace linked to Vercel. If that connection is not available, use Render or Netlify instead. Neither of those needs a disk.
+
+### Free-tier limits to know about
+
+- **Supabase database:** 500 MB. Enough for years of applications and notes. It does not hold the photos.
+- **Supabase file storage:** 1 GB total, and each file can be up to 50 MB. Phone photos and normal PDFs fit. A huge scan might need to be saved as a smaller PDF.
+- **Supabase pauses a free project after about a week with too little use.** The data is still there. Open the project in the Supabase dashboard and click Resume, or just use the website a few times a week. Supabase emails the project owner before it pauses. A paused project can be restored for up to a year.
+- **Supabase allows 2 active free projects.**
+- **Vercel Hobby** is free for personal use. Serverless requests are cut off at about **4.5 MB**, so a large vet PDF can fail there even though the app allows 10 MB. Hobby is also not meant for a commercial organization.
+- **Render free web service** spins down after 15 minutes of no visitors. The next visit can take about a minute to wake up. It does not keep a disk, which is fine because files are in Supabase. Render gives 750 free hours a month.
+- **Netlify Free** can host this Next.js app. It pauses the project when the monthly free credits run out, until the next month.
+
+### 1. Create the Supabase project
+
+1. Go to [supabase.com](https://supabase.com) and create a free account.
+2. Click **New project**. Name it `sandy-paws`. Pick a region close to Florida. Choose a database password and save it in a password manager.
+3. Wait until the project status is healthy.
+
+### 2. Copy the database values
+
+1. In the project, open **Connect** (or Project Settings → Database).
+2. Copy the **Transaction pooler** connection string (port **6543**). This is `DATABASE_URL`. Add `?pgbouncer=true` at the end if it is not already there.
+3. Copy the **Direct connection** string (port **5432**). This is `DIRECT_URL`. Migrations use this one.
+4. Replace `[YOUR-PASSWORD]` in both strings with the database password. If the password has symbols such as `@` or `#`, use the URI-encoded form Supabase shows you.
+
+### 3. Create the private file buckets
+
+1. Open **Storage** in the Supabase sidebar.
+2. Click **New bucket** three times. Name them exactly `photos`, `records`, and `contracts`.
+3. Leave **Public bucket** turned off for all three. The website decides who can see a file. A public link must never work for a vet record or a contract.
+
+The app will also try to create a missing private bucket the first time someone uploads, as long as the service role key is set.
+
+### 4. Copy the storage values
+
+1. Open **Project Settings → API** (or Data API).
+2. Copy the **Project URL**. This is `SUPABASE_URL`.
+3. Copy the **service_role** secret. This is `SUPABASE_SERVICE_ROLE_KEY`. It can read and write every file. Put it only in the host’s secret settings, never in the website code and never in a `NEXT_PUBLIC_` variable.
+
+### 5. Put the same values on the host
+
+Set these on Vercel, Render, or Netlify. Use the host’s environment settings, not a file you commit.
+
+| Name | Where it comes from |
+| --- | --- |
+| `DATABASE_URL` | Supabase pooler, port 6543 |
+| `DIRECT_URL` | Supabase direct, port 5432 |
+| `SUPABASE_URL` | Project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | service_role secret |
+| `STORAGE_DRIVER` | `supabase` |
+| `BETTER_AUTH_SECRET` | A long random string |
+| `BETTER_AUTH_URL` | The site’s public address, such as `https://sandy-paws.onrender.com`, with no slash at the end |
+| `INGEST_SECRET` | Another long random string, for the application email endpoint |
+
+Optional later: `DOCUSIGN_PRIVATE_KEY` (full PEM or one line of base64), `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`.
+
+### 6. Create the tables
+
+On a computer that has this project and Node.js:
 
 ```bash
-npm ci
+npm install
 npx prisma migrate deploy
-npm run db:seed   # once, for the sample data; skip this on a real rescue
-npm run build
-npm start
 ```
 
-The server listens on port **43123**. Put it behind HTTPS (Caddy, nginx, or the host’s proxy) and set `BETTER_AUTH_URL` to that public origin.
+Use a `.env` file that contains the Supabase `DATABASE_URL` and `DIRECT_URL` from step 2. This talks to Supabase. It does not create sample dogs.
 
-A `Dockerfile` is included. Mount a volume and point the app at it:
+### 7. Create the first staff account
+
+After the site is deployed and `BETTER_AUTH_URL` is the real address, open:
+
+`https://your-site.example/setup`
+
+Enter a name, email, and a password of at least 10 characters. That page works only while there are no accounts. Afterward, sign in and add other staff from the desk. Adopters use **Create account**.
+
+If you would rather do it from the computer before the site is public:
 
 ```bash
-DATABASE_URL=file:/data/sandypaws.db
-STORAGE_LOCAL_DIR=/data/storage
+STAFF_NAME="Mara Ellis" STAFF_EMAIL="mara@example.com" STAFF_PASSWORD="a-long-password" npm run staff:create
 ```
 
-The container runs `prisma migrate deploy` and then `npm start`.
+### 8. Deploy the website
 
-Before real adopters use it:
+**Render (best free fit)**
 
-- Replace `BETTER_AUTH_SECRET` and `INGEST_SECRET`, and do not reuse the sample values.
-- Remove the sample dogs (each profile has a remove box) or leave them until staff are comfortable, then delete them. The sample banner disappears when no sample dogs remain.
-- Change or delete the sample staff and adopter logins, and create real staff logins from the desk.
-- Turn on HTTPS.
-- Give DocuSign production credentials when contracts should be pulled instead of uploaded.
-- Send one real “New job form” email and adjust the parser if any label is missed.
-- Back up the SQLite file and the storage directory. Both are the rescue’s records.
+1. Push this project to a Git host Render can see.
+2. New → **Web Service**. Pick the repo. Runtime **Node**.
+3. Build command: `npm install && npx prisma generate && npm run build`
+4. Start command: `npm start`
+5. Instance type: **Free**.
+6. Add the environment variables from step 5. Render gives you a URL. Put that URL in `BETTER_AUTH_URL` and redeploy once.
+7. The free service sleeps when nobody visits. The first click after a quiet spell is slow, then it is normal.
+
+**Vercel Hobby**
+
+1. Import the project. Framework preset Next.js. Build command `npm run build`.
+2. Add the same environment variables.
+3. Deploying from Cursor’s Origin needs the Origin namespace connected to Vercel. If that is not set up, deploy from the Vercel website instead, or use Render or Netlify.
+4. Keep uploads under about 4.5 MB on this plan. Larger PDFs should go through Render.
+
+**Netlify**
+
+1. Add a new site from Git. Netlify detects Next.js.
+2. Build command: `npm run build`.
+3. Add the same environment variables, including `BETTER_AUTH_URL` set to the Netlify address.
+4. Publish. Netlify’s free plan pauses the site if the monthly credits run out.
+
+### Before real adopters use it
+
+- Do not run `npm run db:seed` on the live database.
+- Use a new `BETTER_AUTH_SECRET` and `INGEST_SECRET`.
+- Open `/setup` and create a real staff login. Do not share the sample passwords from this README.
+- DocuSign and Gmail can wait. Uploading a signed PDF and pasting an application email already work.
+- Supabase does not keep automatic backups on the free plan. For anything you cannot lose, use the dashboard’s backup export from time to time.
 
 ## Scripts
 
 ```bash
-npm run dev        # http://127.0.0.1:43123
-npm test           # parser, DocuSign name matching, file access rules
+npm run dev          # http://127.0.0.1:43123
+npm test
 npm run lint
-npm run db:seed
+npm run db:deploy    # create or update tables on Postgres
+npm run staff:create # one staff login from STAFF_NAME, STAFF_EMAIL, STAFF_PASSWORD
+npm run db:seed      # fictional dogs, for practice only
 ```

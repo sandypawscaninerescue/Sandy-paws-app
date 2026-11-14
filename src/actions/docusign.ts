@@ -48,6 +48,7 @@ export async function attachEnvelope(_prev: ActionState, formData: FormData): Pr
       originalName: `${row.signerName || dog.name} adoption contract.pdf`,
       mimeType: "application/pdf",
       uploadedById: user.id,
+      bucket: "contracts",
     });
     const previousFileId = dog.contract?.fileId ?? null;
     const contractData = {

@@ -1,3 +1,4 @@
+import { createPrivateKey } from "node:crypto";
 import { importPKCS8, SignJWT } from "jose";
 import type { DocusignConfig } from "@/lib/docusign/config";
 
@@ -22,7 +23,8 @@ export class DocusignClient {
   constructor(private readonly config: DocusignConfig) {}
 
   async getAccessToken() {
-    const key = await importPKCS8(this.config.rsaPrivateKey, "RS256");
+    const pkcs8 = createPrivateKey(this.config.rsaPrivateKey).export({ type: "pkcs8", format: "pem" }).toString();
+    const key = await importPKCS8(pkcs8, "RS256");
     const audience = new URL(this.config.oauthBasePath).host;
     const assertion = await new SignJWT({ scope: "signature impersonation" })
       .setProtectedHeader({ alg: "RS256", typ: "JWT" })

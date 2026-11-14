@@ -150,6 +150,7 @@ export async function syncCompletedContracts(): Promise<SyncResult> {
         bytes: pdf,
         originalName: `${match.candidate.name} adoption contract.pdf`,
         mimeType: "application/pdf",
+        bucket: "contracts",
       });
       const previousFileId = existing?.fileId ?? null;
       await prisma.contract.upsert({

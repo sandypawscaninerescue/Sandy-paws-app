@@ -195,6 +195,7 @@ async function main() {
       originalName: `${dog.name.toLowerCase()}.png`,
       mimeType: "image/png",
       uploadedById: staff.id,
+      bucket: "photos",
     });
     await prisma.dogPhoto.create({
       data: { dogId: row.id, fileId: photo.id, caption: `${dog.name}, sample portrait`, isPrimary: true, isPublic: true },
@@ -211,6 +212,7 @@ async function main() {
       originalName: `${title}.pdf`,
       mimeType: "application/pdf",
       uploadedById: staff.id,
+      bucket: "records",
     });
     await prisma.medicalRecord.create({
       data: { dogId, fileId: file.id, title, category, recordDate: day(date), notes: "Sample document." },
@@ -263,6 +265,7 @@ async function main() {
     originalName: "Luna adoption contract.pdf",
     mimeType: "application/pdf",
     uploadedById: staff.id,
+    bucket: "contracts",
   });
   await prisma.contract.create({
     data: {
@@ -280,6 +283,7 @@ async function main() {
     originalName: "mango-yard.png",
     mimeType: "image/png",
     uploadedById: staff.id,
+    bucket: "photos",
   });
   const mangoUpdate = await prisma.dogUpdate.create({
     data: {
@@ -297,6 +301,7 @@ async function main() {
     originalName: "luna-home.png",
     mimeType: "image/png",
     uploadedById: adopter.id,
+    bucket: "photos",
   });
   const lunaUpdate = await prisma.dogUpdate.create({
     data: {
