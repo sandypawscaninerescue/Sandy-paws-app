@@ -9,6 +9,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { UpdateFeed } from "@/components/update-feed";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { prisma } from "@/lib/db";
 import { dogVisibleTo } from "@/lib/dogs";
 import { formatBytes, formatDate, formatWeight } from "@/lib/format";
 import { alteredLabel, recordCategoryLabel, sexLabel } from "@/lib/labels";
@@ -33,9 +34,18 @@ export default async function AdopterDogPage({
   const user = await requireUser();
   const dog = await dogVisibleTo(user, id);
   if (!dog || user.role === "ADMIN") notFound();
-  const applications = dog.applications.filter(
-    (application) => application.adopterEmail === user.email || application.adopterId === user.id,
-  );
+  for (const application of dog.applications) {
+    application.answersJson = "[]";
+    application.extraJson = "{}";
+    application.rawEmail = "";
+  }
+  const applications = await prisma.application.findMany({
+    where: {
+      dogId: dog.id,
+      OR: [{ adopterId: user.id }, { adopterEmail: user.email }],
+    },
+    select: { id: true, adopterName: true, status: true, address: true, message: true },
+  });
 
   return (
     <div className="space-y-10">

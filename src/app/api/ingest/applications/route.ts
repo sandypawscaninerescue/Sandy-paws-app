@@ -1,7 +1,24 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { answerForList } from "@/lib/applications/answers";
 import { createApplicationFromParsed } from "@/lib/applications/create";
-import { parseGodaddyFormEmail } from "@/lib/applications/parse-godaddy-email";
+import { parseGodaddyFormEmail, type ParsedApplication } from "@/lib/applications/parse-godaddy-email";
 import { revalidateApplications, revalidateDog } from "@/lib/revalidate";
+
+function publicParsed(parsed: ParsedApplication) {
+  return {
+    adopterName: parsed.adopterName,
+    adopterEmail: parsed.adopterEmail,
+    phone: parsed.phone,
+    dogInterest: parsed.dogInterest,
+    formName: parsed.formName,
+    warnings: parsed.warnings,
+    answers: parsed.answers.map((answer) => ({
+      label: answer.label,
+      sensitive: answer.sensitive,
+      value: answerForList(answer),
+    })),
+  };
+}
 
 function secretsMatch(provided: string, expected: string) {
   const left = createHash("sha256").update(provided).digest();
@@ -31,8 +48,8 @@ export async function POST(request: Request) {
     raw = await request.text();
   }
   if (subject && !/^subject:/im.test(raw)) raw = `Subject: ${subject}\n\n${raw}`;
-  if (raw.length < 10 || raw.length > 100_000) {
-    return Response.json({ error: "Send the email body, up to 100 KB." }, { status: 422 });
+  if (raw.length < 10 || raw.length > 500_000) {
+    return Response.json({ error: "Send the email body, up to 500 KB." }, { status: 422 });
   }
 
   const parsed = parseGodaddyFormEmail(raw);
@@ -53,7 +70,7 @@ export async function POST(request: Request) {
       {
         error: error instanceof Error ? error.message : "Could not save that email.",
         warnings: parsed.warnings,
-        parsed,
+        parsed: publicParsed(parsed),
       },
       { status: 422 },
     );

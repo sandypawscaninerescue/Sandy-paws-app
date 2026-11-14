@@ -35,7 +35,14 @@ export default async function AccountPage() {
     }),
     prisma.application.findMany({
       where: { OR: [{ adopterId: user.id }, { adopterEmail: user.email }] },
-      include: { dog: true },
+      select: {
+        id: true,
+        adopterName: true,
+        dogInterest: true,
+        status: true,
+        createdAt: true,
+        dog: { select: { name: true } },
+      },
       orderBy: { createdAt: "desc" },
     }),
   ]);

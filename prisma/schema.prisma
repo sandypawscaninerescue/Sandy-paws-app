@@ -178,11 +178,14 @@ model Application {
   otherPets    String   @default("")
   experience   String   @default("")
   message      String   @default("")
-  extraJson    String   @default("{}")
-  warnings     String   @default("")
-  rawEmail     String   @default("")
-  rawHash      String?  @unique
-  status       String   @default("NEW")
+  extraJson      String  @default("{}")
+  answersJson    String  @default("[]")
+  formName       String  @default("")
+  gmailMessageId String? @unique
+  warnings       String  @default("")
+  rawEmail       String  @default("")
+  rawHash        String? @unique
+  status         String  @default("NEW")
   adopterId    String?
   adopter      User?    @relation(fields: [adopterId], references: [id], onDelete: SetNull)
   source       String   @default("godaddy-email")

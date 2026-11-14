@@ -6,9 +6,15 @@ export async function createApplicationFromParsed(
   parsed: ParsedApplication,
   raw: string,
   source: string,
+  options?: { gmailMessageId?: string | null },
 ) {
   if (!parsed.adopterEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parsed.adopterEmail)) {
     throw new Error("This note doesn't include an email address. Add one so it can be matched to a contract.");
+  }
+  const gmailMessageId = options?.gmailMessageId?.trim() || null;
+  if (gmailMessageId) {
+    const already = await prisma.application.findUnique({ where: { gmailMessageId } });
+    if (already) return { application: already, duplicate: true };
   }
   const rawHash = createHash("sha256").update(raw).digest("hex");
   const existing = raw
@@ -37,8 +43,11 @@ export async function createApplicationFromParsed(
       experience: parsed.experience,
       message: parsed.message,
       extraJson: JSON.stringify(parsed.extra),
+      answersJson: JSON.stringify(parsed.answers),
+      formName: parsed.formName,
+      gmailMessageId,
       warnings: parsed.warnings.join("\n"),
-      rawEmail: raw.slice(0, 100_000),
+      rawEmail: raw.slice(0, 500_000),
       rawHash,
       status: "NEW",
       adopterId: user?.id ?? null,

@@ -63,24 +63,51 @@ Sam Okonkwo’s application for Mango is already imported and has no login yet. 
 | `DOCUSIGN_RSA_PRIVATE_KEY` | no | RSA private key. Use `\n` for line breaks |
 | `DOCUSIGN_BASE_PATH` | no | Default `https://demo.docusign.net/restapi` |
 | `DOCUSIGN_OAUTH_BASE_PATH` | no | Default `https://account-d.docusign.com` |
+| `GMAIL_CLIENT_ID` | no | Google OAuth client for the optional Gmail import |
+| `GMAIL_CLIENT_SECRET` | no | OAuth client secret |
+| `GMAIL_REFRESH_TOKEN` | no | Offline access to the rescue mailbox |
+| `GMAIL_QUERY` | no | Overrides the default GoDaddy subject search |
 
 ## Applications from the GoDaddy form
 
-The rescue’s site sends each submission as an email whose subject or heading is “New job form”. Two ways to get it into the app:
+GoDaddy Conversations sends each adoption form from `notifications@mail.conversations.godaddy.com`. The subject looks like:
 
-1. **Paste.** Staff → Import email. There is a button that fills in a sample message.
-2. **POST.** Forward the raw email to:
+`New job form message for S P C R via Foster Adoption Application`
+
+`Foster Adoption Application` is the form name (the text after `via`). The plain-text part of the message does **not** contain the answers. It only says a new message arrived, repeats the sender’s email, and links to Conversations. The answers are in the HTML part, label then value: Email, Pet of interest, Full name, Phone, Address, and the rest of the questions.
+
+Pet of interest is matched to a dog when the name is exactly one dog on file. Every other question is kept. The driver’s license / Social Security answer is stored for staff only, masked to the last 4 characters in the answer list, and never shown on an adopter page.
+
+Three ways in:
+
+1. **Paste.** Staff → Import email. Paste the whole message (HTML included). A sample button fills an older practice email.
+2. **POST.** Same parser:
 
 ```bash
 curl -X POST "$BETTER_AUTH_URL/api/ingest/applications" \
   -H "Authorization: Bearer $INGEST_SECRET" \
   -H "Content-Type: application/json" \
-  -d '{"subject":"New job form","raw":"<paste the email body>"}'
+  -d '{"subject":"New job form message for S P C R via Foster Adoption Application","raw":"<html or the full email>"}'
 ```
 
-A plain-text body is accepted as well. The same email posted twice returns the original application.
+The same body posted twice returns the original application. API responses mask the license number.
 
-The field map lives in `src/lib/applications/parse-godaddy-email.ts`. It understands `Label: value` lines, a label stacked above its value, and simple HTML tables. When a real GoDaddy sample arrives, add or reorder the label patterns in that file and extend `src/lib/applications/parse-godaddy-email.test.ts`.
+3. **Gmail (optional).** Staff → Import email → Check Gmail. This searches
+
+`from:notifications@mail.conversations.godaddy.com subject:"New job form message"`
+
+and skips any Gmail message id already stored. It needs a Google Cloud OAuth client with the Gmail API enabled and the scope `https://www.googleapis.com/auth/gmail.readonly`.
+
+| Variable | Purpose |
+| --- | --- |
+| `GMAIL_CLIENT_ID` | OAuth client id |
+| `GMAIL_CLIENT_SECRET` | OAuth client secret |
+| `GMAIL_REFRESH_TOKEN` | Offline access for the rescue mailbox |
+| `GMAIL_QUERY` | Optional. Overrides the search above |
+
+Set the redirect URI in Google to `$BETTER_AUTH_URL/api/gmail/oauth/callback`. Then open **Connect Gmail** while signed in as staff, approve access for `Sandypawscaninerescue@gmail.com`, and put the refresh token in `GMAIL_REFRESH_TOKEN`. Restart the app. Paste and POST keep working if Gmail is not connected.
+
+The field map lives in `src/lib/applications/parse-godaddy-email.ts`.
 
 ## DocuSign
 

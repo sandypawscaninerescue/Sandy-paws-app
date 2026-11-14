@@ -7,6 +7,7 @@ import { Field, NativeSelect } from "@/components/field";
 import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { answerForList, readAnswers } from "@/lib/applications/answers";
 import { prisma } from "@/lib/db";
 import { matchSigner } from "@/lib/docusign/match";
 
@@ -35,7 +36,8 @@ export default async function ApplicationDetailPage({
     }),
   ]);
   if (!application) notFound();
-  const extra = JSON.parse(application.extraJson || "{}") as Record<string, string>;
+  const answers = readAnswers(application.answersJson, application.extraJson);
+  const sensitive = answers.filter((answer) => answer.sensitive);
   const contractMatches = contracts.filter((contract) =>
     matchSigner(
       { name: contract.signerName, email: contract.signerEmail },
@@ -50,6 +52,9 @@ export default async function ApplicationDetailPage({
           All applications
         </Link>
         <h1 className="mt-2 text-4xl">{application.adopterName}</h1>
+        {application.formName ? (
+          <p className="mt-1 text-sm text-muted-foreground">Form: {application.formName}</p>
+        ) : null}
         {saved === "1" ? <p className="mt-3 rounded-xl bg-secondary px-3 py-2 text-sm">Saved.</p> : null}
         {duplicate === "1" ? (
           <p className="mt-3 rounded-xl bg-[#f8ebd4] px-3 py-2 text-sm">This email was already imported. Showing the existing application.</p>
@@ -134,14 +139,33 @@ export default async function ApplicationDetailPage({
             </div>
           </dl>
         </section>
-        {Object.keys(extra).length > 0 ? (
+        {answers.length > 0 ? (
           <section className="rounded-3xl bg-card p-5 text-sm ring-1 ring-foreground/10">
-            <h2 className="text-xl">Fields the parser did not map</h2>
-            <dl className="mt-2 grid gap-2">
-              {Object.entries(extra).map(([label, value]) => (
-                <div key={label}>
-                  <dt className="font-medium">{label}</dt>
-                  <dd className="text-muted-foreground">{value}</dd>
+            <h2 className="text-xl">All form answers</h2>
+            <p className="mt-1 text-muted-foreground">
+              License and Social Security answers are masked here. The full number is in the staff-only box.
+            </p>
+            <dl className="mt-3 grid gap-2">
+              {answers.map((answer) => (
+                <div key={answer.label}>
+                  <dt className="font-medium">{answer.label}</dt>
+                  <dd className="text-muted-foreground">{answerForList(answer)}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ) : null}
+        {sensitive.length > 0 ? (
+          <section className="rounded-3xl bg-[#f8e4e0] p-5 text-sm ring-1 ring-[#e7c4bc]">
+            <h2 className="text-xl">Staff only</h2>
+            <p className="mt-1 text-muted-foreground">
+              Adopters never see this. Do not copy it into a message, a photo update, or a public note.
+            </p>
+            <dl className="mt-3 grid gap-2">
+              {sensitive.map((answer) => (
+                <div key={answer.label}>
+                  <dt className="font-medium">{answer.label}</dt>
+                  <dd className="break-all font-mono">{answer.value}</dd>
                 </div>
               ))}
             </dl>

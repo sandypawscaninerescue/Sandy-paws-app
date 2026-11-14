@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createApplicationFromParsed } from "@/lib/applications/create";
 import { parseGodaddyFormEmail } from "@/lib/applications/parse-godaddy-email";
+import { syncGmailApplications } from "@/lib/gmail/sync";
 import { prisma } from "@/lib/db";
 import { linkRecordsForUser } from "@/lib/link-adopter";
 import { revalidateApplications, revalidateDog } from "@/lib/revalidate";
@@ -13,7 +14,7 @@ export async function importEmail(_prev: ActionState, formData: FormData): Promi
   await requireStaff();
   const raw = textField(formData, "raw").trim();
   if (raw.length < 10) return { error: "Paste the email first." };
-  if (raw.length > 100_000) return { error: "That paste is too long to store." };
+  if (raw.length > 500_000) return { error: "That paste is too long to store." };
   const parsed = parseGodaddyFormEmail(raw);
   try {
     const { application, duplicate } = await createApplicationFromParsed(parsed, raw, "godaddy-email");
@@ -25,6 +26,24 @@ export async function importEmail(_prev: ActionState, formData: FormData): Promi
     const message = error instanceof Error ? error.message : "Could not save that email.";
     return { error: warnings ? `${message} ${warnings}` : message };
   }
+}
+
+export async function importGmail(previous: ActionState, formData: FormData): Promise<ActionState> {
+  void previous;
+  void formData;
+  await requireStaff();
+  const result = await syncGmailApplications();
+  if (!result.configured) {
+    return { error: `Gmail is not connected yet. Add ${result.missing.join(", ")}.` };
+  }
+  if (result.errors.length > 0 && result.imported === 0 && result.found === 0) {
+    return { error: result.errors[0] };
+  }
+  const note = result.errors[0] ? `&errorNote=${encodeURIComponent(result.errors[0])}` : "";
+  revalidateApplications();
+  redirect(
+    `/staff/applications/import?found=${result.found}&imported=${result.imported}&duplicates=${result.duplicates}${note}`,
+  );
 }
 
 export async function saveApplication(_prev: ActionState, formData: FormData): Promise<ActionState> {
