@@ -11,6 +11,7 @@ export default defineConfig({
   },
   engine: "classic",
   datasource: {
-    url: env("DATABASE_URL"),
+    // Migrations need a session-mode connection (not the pgbouncer pooler on 6543).
+    url: process.env.DIRECT_URL || env("DATABASE_URL"),
   },
 });
