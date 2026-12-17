@@ -19,17 +19,22 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
+    const shared = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "X-Frame-Options", value: "DENY" },
+    ];
     return [
       {
         source: "/:path*",
+        headers: [...shared, { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" }],
+      },
+      {
+        // Later match wins. The live walkthrough needs the camera and microphone on this page only.
+        source: "/homecheck",
         headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "X-Frame-Options", value: "DENY" },
-          {
-            key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
-          },
+          ...shared,
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" },
         ],
       },
     ];

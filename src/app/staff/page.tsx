@@ -20,10 +20,11 @@ export default async function StaffHome({
 }) {
   const user = await requireStaff();
   const { saved } = await searchParams;
-  const [dogs, applications, docusign] = await Promise.all([
+  const [dogs, applications, docusign, pendingHomeChecks] = await Promise.all([
     prisma.dog.groupBy({ by: ["status"], _count: true }),
     prisma.application.findMany({ orderBy: { createdAt: "desc" }, take: 5, include: { dog: true } }),
     Promise.resolve(getDocusignConfig()),
+    prisma.homeCheck.count({ where: { status: "pending" } }),
   ]);
   const count = (status: string) => dogs.find((row) => row.status === status)?._count ?? 0;
 
@@ -34,7 +35,7 @@ export default async function StaffHome({
         <p className="mt-2 text-muted-foreground">Dogs, applications, records, and contracts.</p>
         {saved === "1" ? <p className="mt-3 rounded-xl bg-secondary px-3 py-2 text-sm">Staff login created.</p> : null}
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           ["Available", count("AVAILABLE")],
           ["In foster", count("FOSTERED")],
@@ -45,6 +46,11 @@ export default async function StaffHome({
             <p className="font-heading text-4xl">{value}</p>
           </div>
         ))}
+        <Link href="/staff/homechecks" className="rounded-3xl bg-card p-5 ring-1 ring-foreground/10">
+          <p className="text-sm text-muted-foreground">Home checks</p>
+          <p className="font-heading text-4xl">{pendingHomeChecks}</p>
+          <p className="text-sm text-muted-foreground">pending review</p>
+        </Link>
       </div>
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-3xl bg-card p-5 ring-1 ring-foreground/10">

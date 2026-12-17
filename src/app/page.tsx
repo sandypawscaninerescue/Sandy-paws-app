@@ -1,10 +1,14 @@
 import Link from "next/link";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { DogCard } from "@/components/dog-card";
 import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/db";
 import { primaryPhoto } from "@/lib/dogs";
+import { homeCheckRedirectPath } from "@/lib/homecheck/host";
 
 export default async function HomePage() {
+  if (homeCheckRedirectPath((await headers()).get("host"), "/")) redirect("/homecheck");
   const dogs = await prisma.dog.findMany({
     where: { status: { in: ["AVAILABLE", "FOSTERED"] } },
     include: { photos: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], include: { file: true }, take: 1 } },

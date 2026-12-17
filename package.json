@@ -10,7 +10,7 @@
     "build": "prisma generate && prisma migrate deploy && next build",
     "start": "next start --hostname 0.0.0.0 --port ${PORT:-43123}",
     "lint": "eslint",
-    "test": "tsx --test src/lib/access.test.ts src/lib/applications/parse-godaddy-email.test.ts src/lib/docusign/match.test.ts src/lib/docusign/config.test.ts src/lib/storage.test.ts",
+    "test": "tsx --test src/lib/access.test.ts src/lib/applications/parse-godaddy-email.test.ts src/lib/docusign/match.test.ts src/lib/docusign/config.test.ts src/lib/storage.test.ts src/lib/homecheck/homecheck.test.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",

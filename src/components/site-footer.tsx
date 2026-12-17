@@ -23,6 +23,11 @@ export function SiteFooter() {
               Dogs looking for homes
             </Link>
           </p>
+          <p>
+            <Link href="/homecheck" className="underline decoration-border underline-offset-4">
+              Home check
+            </Link>
+          </p>
         </div>
       </div>
     </footer>

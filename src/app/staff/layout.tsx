@@ -7,6 +7,7 @@ const links = [
   ["/staff/dogs/new", "Add a dog"],
   ["/staff/applications", "Applications"],
   ["/staff/applications/import", "Import email"],
+  ["/staff/homechecks", "Home checks"],
   ["/staff/docusign", "DocuSign"],
 ];
 
