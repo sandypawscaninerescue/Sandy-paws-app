@@ -236,3 +236,26 @@ model DocusignEnvelope {
 
   @@index([signerEmail])
 }
+
+/// Live adopter walkthroughs. RLS is on with no anon policies.
+/// Staff reach rows through Prisma; files stay in the private home-checks bucket.
+model HomeCheck {
+  id               String    @id
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  adopterName      String    @map("adopter_name")
+  adopterEmail     String    @map("adopter_email")
+  adopterPhone     String    @map("adopter_phone")
+  streetAddress    String    @map("street_address")
+  petName          String    @map("pet_name")
+  verificationCode String    @map("verification_code")
+  videoPath        String    @map("video_path")
+  idDocPath        String    @map("id_doc_path")
+  status           String    @default("pending")
+  reviewerNotes    String    @default("") @map("reviewer_notes")
+  filesDeletedAt   DateTime? @map("files_deleted_at") @db.Timestamptz(6)
+
+  @@index([status, createdAt(sort: Desc)], map: "home_checks_status_created_at_idx")
+  @@index([createdAt(sort: Desc)], map: "home_checks_created_at_idx")
+  @@index([adopterEmail], map: "home_checks_adopter_email_idx")
+  @@map("home_checks")
+}

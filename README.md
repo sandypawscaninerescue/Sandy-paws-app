@@ -12,6 +12,7 @@ Sample dogs are optional. A new production site starts empty. Run `npm run db:se
 - **Applications.** Paste a GoDaddy “New job form” email, type an application by hand, or POST the email to an ingestion endpoint. The parser is in one file so it can be adjusted when a real sample arrives.
 - **Adopter logins.** Adopters create an account. If their email matches an application or a contract, the dog shows up in their account with the application, contract, and records.
 - **Updates.** Staff and the adopter can post a short note and photos. Staff posts can appear on the public profile. Adopter posts stay private unless they choose to share them.
+- **Home checks.** An adopter records a live walkthrough at `/homecheck` (no camera-roll upload) and adds a photo or PDF of an ID or a piece of mail. Staff review it on the desk.
 
 Staff (`ADMIN`) see everything. Adopters see only dogs linked to their email.
 
@@ -260,6 +261,18 @@ STAFF_NAME="Mara Ellis" STAFF_EMAIL="mara@example.com" STAFF_PASSWORD="a-long-pa
 - Open `/setup` and create a real staff login. Do not share the sample passwords from this README.
 - DocuSign and Gmail can wait. Uploading a signed PDF and pasting an application email already work.
 - Supabase does not keep automatic backups on the free plan. For anything you cannot lose, use the dashboard’s backup export from time to time.
+
+## Home checks
+
+Adopters open `/homecheck`, enter their name, email, phone, the address being verified, and the dog or cat they want. They record a live walkthrough in the browser. The page shows a 4-digit code and today's Eastern Time date, and asks them to say both while showing the house number. After a preview they can re-record or continue to a photo or PDF of an ID or a piece of mail.
+
+Video and ID files upload through server-signed URLs into a private Supabase bucket named `home-checks` (50 MB per file, not public). The service role key stays on the server. Submission rows live in `home_checks`.
+
+A host whose name starts with `homecheck.` (for example `homecheck.sandy-paws.onrender.com`) redirects `/` to `/homecheck`. Other hosts, including `sandy-paws.onrender.com`, keep the regular home page.
+
+Staff use the same login as the rest of the desk, then open **Home checks** (`/staff/homechecks`). They can approve, reject, delete the video and ID, or approve and delete the files in one click. There is no separate home-check password.
+
+`supabase/migrations/20261217_home_checks.sql` creates the table, turns on row level security with no public policies, and creates the private bucket. `prisma migrate deploy` runs the same SQL on deploy. No new environment variables. Production already has `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `STORAGE_DRIVER=supabase`.
 
 ## Scripts
 
