@@ -1,3 +1,18 @@
+export function AddressMatchBadge({ matches, hasMail }: { matches: boolean; hasMail: boolean }) {
+  if (matches) {
+    return (
+      <span className="inline-flex items-center rounded-full bg-[#e5f2ef] px-2.5 py-1 text-xs font-semibold text-[#1b555a]">
+        ID address matches
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center rounded-full bg-[#f8ebd4] px-2.5 py-1 text-xs font-semibold text-[#7a4e0d]">
+      {hasMail ? "ID address does NOT match — mail provided" : "ID address does NOT match"}
+    </span>
+  );
+}
+
 export function HomeCheckStatus({ status }: { status: string }) {
   const label = status === "approved" ? "Approved" : status === "rejected" ? "Rejected" : "Pending";
   const tone =

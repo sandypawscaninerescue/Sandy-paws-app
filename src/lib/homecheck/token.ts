@@ -18,6 +18,10 @@ export type UploadGrantPayload = {
   idDocPath: string;
   videoType: string;
   idDocType: string;
+  idMatchesAddress: boolean;
+  applicationSubmitted: boolean;
+  mailDocPath: string | null;
+  mailDocType: string | null;
   exp: number;
 };
 
@@ -92,6 +96,14 @@ export function readUploadGrant(token: unknown, now = Date.now()): UploadGrantPa
   if (!/^[0-9]{4}$/.test(payload.code)) return null;
   if (!isOwnedStoragePath(payload.id, payload.videoPath) || !payload.videoPath.includes("/walkthrough.")) return null;
   if (!isOwnedStoragePath(payload.id, payload.idDocPath) || !payload.idDocPath.includes("/id-document.")) return null;
+  if (typeof payload.idMatchesAddress !== "boolean") return null;
+  if (payload.applicationSubmitted !== true) return null;
+  if (payload.idMatchesAddress) {
+    if (payload.mailDocPath !== null || payload.mailDocType !== null) return null;
+    return payload;
+  }
+  if (!payload.mailDocPath || !payload.mailDocType) return null;
+  if (!isOwnedStoragePath(payload.id, payload.mailDocPath) || !payload.mailDocPath.includes("/mail-document.")) return null;
   return payload;
 }
 

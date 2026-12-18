@@ -21,6 +21,9 @@ export async function POST(request: Request) {
     challenge?: unknown;
     videoType?: unknown;
     idDocType?: unknown;
+    idMatchesAddress?: unknown;
+    applicationSubmitted?: unknown;
+    mailDocType?: unknown;
   } | null;
   if (!body) return jsonError("Check the form and try again.", 400);
   try {
@@ -28,6 +31,9 @@ export async function POST(request: Request) {
       challengeToken: body.challenge,
       videoType: body.videoType,
       idDocType: body.idDocType,
+      idMatchesAddress: body.idMatchesAddress,
+      applicationSubmitted: body.applicationSubmitted,
+      mailDocType: body.mailDocType,
       origin: originFrom(request),
     });
     if ("error" in plan) return jsonError(plan.error, 400);

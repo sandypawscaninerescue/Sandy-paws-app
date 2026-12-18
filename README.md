@@ -12,7 +12,7 @@ Sample dogs are optional. A new production site starts empty. Run `npm run db:se
 - **Applications.** Paste a GoDaddy “New job form” email, type an application by hand, or POST the email to an ingestion endpoint. The parser is in one file so it can be adjusted when a real sample arrives.
 - **Adopter logins.** Adopters create an account. If their email matches an application or a contract, the dog shows up in their account with the application, contract, and records.
 - **Updates.** Staff and the adopter can post a short note and photos. Staff posts can appear on the public profile. Adopter posts stay private unless they choose to share them.
-- **Home checks.** An adopter records a live walkthrough at `/homecheck` (no camera-roll upload) and adds a photo or PDF of an ID or a piece of mail. Staff review it on the desk.
+- **Home checks.** An adopter records a live walkthrough at `/homecheck` (no camera-roll upload) and adds a photo ID. Mail is required only when the address on the ID does not match the house. Staff review it on the desk.
 
 Staff (`ADMIN`) see everything. Adopters see only dogs linked to their email.
 
@@ -264,7 +264,7 @@ STAFF_NAME="Mara Ellis" STAFF_EMAIL="mara@example.com" STAFF_PASSWORD="a-long-pa
 
 ## Home checks
 
-Adopters open `/homecheck`, enter their name, email, phone, the address being verified, and the dog or cat they want. They record a live walkthrough in the browser. The page shows a 4-digit code and today's Eastern Time date, and asks them to say both while showing the house number. After a preview they can re-record or continue to a photo or PDF of an ID or a piece of mail.
+Adopters open `/homecheck` after they have already submitted an adoption application. They confirm that, then enter their name, email, phone, the address being verified, and the dog or cat they want. They record a live walkthrough in the browser. The page shows a 4-digit code and today's Eastern Time date, and asks them to say both while showing the house number. A photo ID is always required. If the address on that ID does not match the house in the video, they also add a piece of physical mail. After a preview they can re-record or continue.
 
 Video and ID files upload through server-signed URLs into a private Supabase bucket named `home-checks` (50 MB per file, not public). The service role key stays on the server. Submission rows live in `home_checks`.
 

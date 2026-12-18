@@ -16,25 +16,30 @@ export async function PUT(request: Request) {
   const url = new URL(request.url);
   const kind = url.searchParams.get("kind");
   const grant = readUploadGrant(url.searchParams.get("token"));
-  if (!grant || (kind !== "video" && kind !== "id")) {
+  if (!grant || (kind !== "video" && kind !== "id" && kind !== "mail")) {
     return jsonError("This upload link expired. Submit the home check again.", 400);
   }
-  const expected = kind === "video" ? grant.videoType : grant.idDocType;
+  if (kind === "mail" && !grant.mailDocPath) {
+    return jsonError("This home check does not include a piece of mail.", 400);
+  }
+  const expected = kind === "video" ? grant.videoType : kind === "mail" ? grant.mailDocType : grant.idDocType;
+  if (!expected) return jsonError("That file type isn't allowed.", 415);
   const contentType = normalizeContentType(request.headers.get("content-type"));
   if (contentType !== expected) return jsonError("That file type isn't allowed.", 415);
   const max = kind === "video" ? MAX_VIDEO_BYTES : MAX_ID_BYTES;
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(declared) && declared > max) {
-    return jsonError(kind === "video" ? "The walkthrough is over the 50 MB limit." : "The ID or mail is over the 15 MB limit.", 413);
+    return jsonError(kind === "video" ? "The walkthrough is over the 50 MB limit." : "That file is over the 15 MB limit.", 413);
   }
   const bytes = Buffer.from(await request.arrayBuffer());
   if (bytes.length > max) {
-    return jsonError(kind === "video" ? "The walkthrough is over the 50 MB limit." : "The ID or mail is over the 15 MB limit.", 413);
+    return jsonError(kind === "video" ? "The walkthrough is over the 50 MB limit." : "That file is over the 15 MB limit.", 413);
   }
   if (bytes.length < (kind === "video" ? 1024 : 32)) {
-    return jsonError(kind === "video" ? "The recording was empty." : "That ID or mail file was empty.", 400);
+    return jsonError(kind === "video" ? "The recording was empty." : "That file was empty.", 400);
   }
-  const path = kind === "video" ? grant.videoPath : grant.idDocPath;
+  const path = kind === "video" ? grant.videoPath : kind === "mail" ? grant.mailDocPath : grant.idDocPath;
+  if (!path) return jsonError("That file isn't part of this home check.", 400);
   try {
     await putObject(HOME_CHECK_BUCKET, path, bytes, contentType);
   } catch (error) {

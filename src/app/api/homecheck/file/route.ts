@@ -13,10 +13,11 @@ export async function GET(request: Request) {
   const id = url.searchParams.get("id") ?? "";
   const kind = url.searchParams.get("kind");
   const row = await prisma.homeCheck.findUnique({ where: { id } });
-  if (!row || row.filesDeletedAt || (kind !== "video" && kind !== "id")) {
+  if (!row || row.filesDeletedAt || (kind !== "video" && kind !== "id" && kind !== "mail")) {
     return new Response("Not found", { status: 404 });
   }
-  const path = kind === "video" ? row.videoPath : row.idDocPath;
+  const path = kind === "video" ? row.videoPath : kind === "mail" ? row.mailDocPath : row.idDocPath;
+  if (!path) return new Response("Not found", { status: 404 });
   const bytes = await getObject(HOME_CHECK_BUCKET, path);
   if (!bytes) return new Response("Not found", { status: 404 });
 

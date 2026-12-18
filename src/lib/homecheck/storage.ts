@@ -158,7 +158,8 @@ export async function uploadedObjectStat(objectPath: string) {
   return { size: bytes.length, contentType: "" };
 }
 
-export async function deleteHomeCheckFiles(videoPath: string, idDocPath: string) {
+export async function deleteHomeCheckFiles(videoPath: string, idDocPath: string, mailDocPath?: string | null) {
   await deleteObject(HOME_CHECK_BUCKET, videoPath);
   await deleteObject(HOME_CHECK_BUCKET, idDocPath);
+  if (mailDocPath) await deleteObject(HOME_CHECK_BUCKET, mailDocPath);
 }

@@ -7,7 +7,13 @@ import { Input } from "@/components/ui/input";
 import { WalkthroughRecorder, type RecordedWalkthrough } from "@/components/walkthrough-recorder";
 import { MAX_ID_BYTES, MAX_VIDEO_BYTES } from "@/lib/homecheck/constants";
 import { contentTypeForIdFile } from "@/lib/homecheck/media";
-import { homeCheckFormSchema } from "@/lib/homecheck/validation";
+import {
+  HOME_CHECK_PRIVACY_NOTE,
+  ID_ADDRESS_QUESTION,
+  PRIOR_APPLICATION_CONFIRMATION,
+  PRIOR_APPLICATION_NOTE,
+  homeCheckFormSchema,
+} from "@/lib/homecheck/validation";
 
 type Details = {
   adopterName: string;
@@ -31,7 +37,9 @@ const emptyDetails: Details = {
   petName: "",
 };
 
-const steps = ["Your details", "Live walkthrough", "ID or mail"] as const;
+const steps = ["Your details", "Live walkthrough", "Photo ID"] as const;
+
+type DocumentTarget = "id" | "mail";
 
 function putBlob(url: string, blob: Blob, headers: Record<string, string>, onProgress: (ratio: number) => void) {
   return new Promise<void>((resolve, reject) => {
@@ -70,6 +78,11 @@ export function HomeCheckFlow({ code, dateLabel, challenge }: { code: string; da
   const [video, setVideo] = useState<RecordedWalkthrough | null>(null);
   const [idDoc, setIdDoc] = useState<IdDocument | null>(null);
   const [idPreview, setIdPreview] = useState<string | null>(null);
+  const [mailDoc, setMailDoc] = useState<IdDocument | null>(null);
+  const [mailPreview, setMailPreview] = useState<string | null>(null);
+  const [applicationSubmitted, setApplicationSubmitted] = useState(false);
+  const [idMatchesAddress, setIdMatchesAddress] = useState<boolean | null>(null);
+  const [cameraTarget, setCameraTarget] = useState<DocumentTarget | null>(null);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -89,6 +102,12 @@ export function HomeCheckFlow({ code, dateLabel, challenge }: { code: string; da
   }, [idPreview]);
 
   useEffect(() => {
+    return () => {
+      if (mailPreview) URL.revokeObjectURL(mailPreview);
+    };
+  }, [mailPreview]);
+
+  useEffect(() => {
     const element = idVideoRef.current;
     const stream = idStreamRef.current;
     if (!photoOpen || !element || !stream) return;
@@ -102,9 +121,15 @@ export function HomeCheckFlow({ code, dateLabel, challenge }: { code: string; da
     setDetails((current) => ({ ...current, [key]: value }));
   }
 
-  function chooseId(next: IdDocument | null) {
-    setIdPreview(next && next.contentType.startsWith("image/") ? URL.createObjectURL(next.blob) : null);
-    setIdDoc(next);
+  function chooseDocument(target: DocumentTarget, next: IdDocument | null) {
+    const preview = next && next.contentType.startsWith("image/") ? URL.createObjectURL(next.blob) : null;
+    if (target === "id") {
+      setIdPreview(preview);
+      setIdDoc(next);
+      return;
+    }
+    setMailPreview(preview);
+    setMailDoc(next);
   }
 
   function closeIdCamera() {
@@ -115,6 +140,10 @@ export function HomeCheckFlow({ code, dateLabel, challenge }: { code: string; da
 
   function continueFromDetails(event: FormEvent) {
     event.preventDefault();
+    if (!applicationSubmitted) {
+      setError("Confirm that you have already submitted an adoption application.");
+      return;
+    }
     const parsed = homeCheckFormSchema.safeParse(details);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Check the form and try again.");
@@ -125,8 +154,9 @@ export function HomeCheckFlow({ code, dateLabel, challenge }: { code: string; da
     setStep(1);
   }
 
-  async function openIdCamera() {
+  async function openDocumentCamera(target: DocumentTarget) {
     setError(null);
+    setCameraTarget(target);
     closeIdCamera();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -167,10 +197,10 @@ export function HomeCheckFlow({ code, dateLabel, challenge }: { code: string; da
       return;
     }
     setError(null);
-    chooseId({ blob, contentType: "image/jpeg", name: "id-photo.jpg" });
+    chooseDocument(cameraTarget ?? "id", { blob, contentType: "image/jpeg", name: cameraTarget === "mail" ? "mail-photo.jpg" : "id-photo.jpg" });
   }
 
-  function onIdFile(file: File | null) {
+  function onDocumentFile(target: DocumentTarget, file: File | null) {
     if (!file) return;
     const contentType = contentTypeForIdFile(file);
     if (!contentType) {
@@ -187,11 +217,21 @@ export function HomeCheckFlow({ code, dateLabel, challenge }: { code: string; da
     }
     closeIdCamera();
     setError(null);
-    chooseId({ blob: file, contentType, name: file.name || "id-document" });
+    chooseDocument(target, { blob: file, contentType, name: file.name || (target === "mail" ? "mail-document" : "id-document") });
   }
 
   async function submit() {
-    if (!video || !idDoc || uploading) return;
+    const needsMail = idMatchesAddress === false;
+    if (!applicationSubmitted) {
+      setError("Confirm that you have already submitted an adoption application.");
+      setStep(0);
+      return;
+    }
+    if (!video || !idDoc || idMatchesAddress === null || uploading) return;
+    if (needsMail && !mailDoc) {
+      setError("Add a piece of mail that shows your name and the address being verified.");
+      return;
+    }
     if (video.blob.size > MAX_VIDEO_BYTES) {
       setError("The walkthrough is over the 50 MB limit. Record a shorter video.");
       setStep(1);
@@ -214,6 +254,9 @@ export function HomeCheckFlow({ code, dateLabel, challenge }: { code: string; da
           challenge,
           videoType: video.contentType,
           idDocType: idDoc.contentType,
+          idMatchesAddress,
+          applicationSubmitted: true,
+          mailDocType: needsMail ? mailDoc?.contentType : undefined,
         }),
       });
       if (!planned.ok) throw new Error(await readError(planned));
@@ -221,15 +264,22 @@ export function HomeCheckFlow({ code, dateLabel, challenge }: { code: string; da
         grant: string;
         video: { uploadUrl: string; headers: Record<string, string> };
         idDoc: { uploadUrl: string; headers: Record<string, string> };
+        mail: { uploadUrl: string; headers: Record<string, string> } | null;
       };
       setProgress("Uploading walkthrough… 0%");
       await putBlob(plan.video.uploadUrl, video.blob, plan.video.headers, (ratio) => {
         setProgress(`Uploading walkthrough… ${Math.round(ratio * 100)}%`);
       });
-      setProgress("Uploading ID or mail… 0%");
+      setProgress("Uploading photo ID… 0%");
       await putBlob(plan.idDoc.uploadUrl, idDoc.blob, plan.idDoc.headers, (ratio) => {
-        setProgress(`Uploading ID or mail… ${Math.round(ratio * 100)}%`);
+        setProgress(`Uploading photo ID… ${Math.round(ratio * 100)}%`);
       });
+      if (needsMail && mailDoc && plan.mail) {
+        setProgress("Uploading piece of mail… 0%");
+        await putBlob(plan.mail.uploadUrl, mailDoc.blob, plan.mail.headers, (ratio) => {
+          setProgress(`Uploading piece of mail… ${Math.round(ratio * 100)}%`);
+        });
+      }
       setProgress("Saving your home check…");
       const saved = await fetch("/api/homecheck/submit", {
         method: "POST",
@@ -260,7 +310,7 @@ export function HomeCheckFlow({ code, dateLabel, challenge }: { code: string; da
         <h1 className="mt-2 text-4xl">Home check received</h1>
         <p className="mt-3 text-base leading-7">
           Thanks, {receipt.name}. We have your live walkthrough for {receipt.pet} at {receipt.address}. A staff member
-          will review the video and your ID or mail.
+          will review the video and your photo ID{idMatchesAddress === false ? ", plus the piece of mail" : ""}.
         </p>
         <p className="mt-4 text-sm text-muted-foreground">
           Reference <span className="font-medium text-foreground">{receipt.id}</span>
@@ -274,6 +324,7 @@ export function HomeCheckFlow({ code, dateLabel, challenge }: { code: string; da
 
   return (
     <div className="grid gap-6 pb-[env(safe-area-inset-bottom)]">
+      <p className="rounded-2xl bg-card px-4 py-3 text-sm leading-6 ring-1 ring-foreground/10">{PRIOR_APPLICATION_NOTE}</p>
       <div>
         <p className="text-sm font-semibold tracking-wide text-lagoon uppercase">Sandy Paws Canine Rescue</p>
         <h1 className="mt-2 text-4xl">Home check</h1>
@@ -300,6 +351,16 @@ export function HomeCheckFlow({ code, dateLabel, challenge }: { code: string; da
 
       {step === 0 ? (
         <form className="grid gap-4" onSubmit={continueFromDetails}>
+          <label className="flex items-start gap-3 rounded-2xl bg-card p-4 text-sm leading-6 ring-1 ring-foreground/10">
+            <input
+              type="checkbox"
+              className="mt-1 size-5 shrink-0 accent-[#8f4030]"
+              checked={applicationSubmitted}
+              onChange={(event) => setApplicationSubmitted(event.target.checked)}
+              required
+            />
+            <span>{PRIOR_APPLICATION_CONFIRMATION}</span>
+          </label>
           <Field label="Full name">
             <Input
               name="adopterName"
@@ -349,7 +410,7 @@ export function HomeCheckFlow({ code, dateLabel, challenge }: { code: string; da
               required
             />
           </Field>
-          <Button type="submit" size="lg" className="h-12">
+          <Button type="submit" size="lg" className="h-12" disabled={!applicationSubmitted}>
             Continue to the walkthrough
           </Button>
         </form>
@@ -363,7 +424,7 @@ export function HomeCheckFlow({ code, dateLabel, challenge }: { code: string; da
               Back
             </Button>
             <Button type="button" size="lg" className="h-12" disabled={!video} onClick={() => setStep(2)}>
-              Continue to ID or mail
+              Continue to photo ID
             </Button>
           </div>
         </div>
@@ -372,31 +433,91 @@ export function HomeCheckFlow({ code, dateLabel, challenge }: { code: string; da
       {step === 2 ? (
         <div className="grid gap-4">
           <div>
-            <h2 className="text-2xl">ID or a piece of mail</h2>
+            <h2 className="text-2xl">Photo ID</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Take a photo of a photo ID, or a recent piece of mail or utility bill that shows this address. A PDF is
-              fine too.
+              A photo ID is required. Take a picture of it, or upload an image or PDF.
             </p>
           </div>
           <div className="grid gap-2 sm:flex sm:flex-wrap">
-            <Button type="button" size="lg" className="h-12" onClick={openIdCamera}>
-              Take a photo
+            <Button type="button" size="lg" className="h-12" onClick={() => openDocumentCamera("id")}>
+              Take a photo of your ID
             </Button>
             <label className="inline-flex h-12 cursor-pointer items-center justify-center rounded-lg border border-border bg-background px-4 text-sm font-medium">
-              Upload an image or PDF
+              Upload an ID image or PDF
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.pdf"
                 className="sr-only"
                 onChange={(event) => {
-                  onIdFile(event.target.files?.[0] ?? null);
+                  onDocumentFile("id", event.target.files?.[0] ?? null);
                   event.target.value = "";
                 }}
               />
             </label>
           </div>
+          {idDoc ? <DocumentPreview name={idDoc.name} preview={idPreview} alt="Preview of your photo ID" /> : null}
+
+          <fieldset className="grid gap-3">
+            <legend className="text-sm font-medium leading-6">{ID_ADDRESS_QUESTION}</legend>
+            <div className="grid gap-2 sm:flex">
+              <Button
+                type="button"
+                size="lg"
+                className="h-12"
+                variant={idMatchesAddress === true ? "default" : "outline"}
+                aria-pressed={idMatchesAddress === true}
+                onClick={() => setIdMatchesAddress(true)}
+              >
+                Yes, it matches
+              </Button>
+              <Button
+                type="button"
+                size="lg"
+                className="h-12"
+                variant={idMatchesAddress === false ? "default" : "outline"}
+                aria-pressed={idMatchesAddress === false}
+                onClick={() => setIdMatchesAddress(false)}
+              >
+                No, it does not match
+              </Button>
+            </div>
+          </fieldset>
+
+          {idMatchesAddress === false ? (
+            <div className="grid gap-3">
+              <div>
+                <h2 className="text-2xl">Piece of mail</h2>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  Because the address on your ID does not match, add a recent utility bill, bank statement, or other
+                  piece of postal mail that shows your name and the address being verified.
+                </p>
+              </div>
+              <div className="grid gap-2 sm:flex sm:flex-wrap">
+                <Button type="button" size="lg" className="h-12" onClick={() => openDocumentCamera("mail")}>
+                  Take a photo of the mail
+                </Button>
+                <label className="inline-flex h-12 cursor-pointer items-center justify-center rounded-lg border border-border bg-background px-4 text-sm font-medium">
+                  Upload a mail image or PDF
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.pdf"
+                    className="sr-only"
+                    onChange={(event) => {
+                      onDocumentFile("mail", event.target.files?.[0] ?? null);
+                      event.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
+              {mailDoc ? <DocumentPreview name={mailDoc.name} preview={mailPreview} alt="Preview of your piece of mail" /> : null}
+            </div>
+          ) : null}
+
           {photoOpen ? (
             <div className="grid gap-2">
+              <p className="text-sm text-muted-foreground">
+                {cameraTarget === "mail" ? "Point the camera at the piece of mail." : "Point the camera at your photo ID."}
+              </p>
               <video
                 ref={idVideoRef}
                 autoPlay
@@ -414,31 +535,38 @@ export function HomeCheckFlow({ code, dateLabel, challenge }: { code: string; da
               </div>
             </div>
           ) : null}
-          {idDoc ? (
-            <div className="rounded-3xl bg-card p-4 ring-1 ring-foreground/10">
-              <p className="text-sm font-medium">{idDoc.name}</p>
-              {idPreview ? (
-                <img src={idPreview} alt="Preview of your ID or mail" className="mt-3 max-h-80 w-full rounded-2xl object-contain" />
-              ) : (
-                <p className="mt-2 text-sm text-muted-foreground">PDF attached. Staff can open it during review.</p>
-              )}
-            </div>
-          ) : null}
-          <p className="rounded-2xl bg-secondary px-4 py-3 text-sm leading-6 text-secondary-foreground">
-            Your video and ID/mail are stored privately for Sandy Paws staff verification only and deleted once your home
-            check is approved.
-          </p>
+
+          <p className="rounded-2xl bg-secondary px-4 py-3 text-sm leading-6 text-secondary-foreground">{HOME_CHECK_PRIVACY_NOTE}</p>
           {progress ? <p className="text-sm font-medium">{progress}</p> : null}
           <div className="grid gap-2 sm:flex">
             <Button type="button" variant="outline" size="lg" className="h-12" disabled={uploading} onClick={() => setStep(1)}>
               Back
             </Button>
-            <Button type="button" size="lg" className="h-12" disabled={!idDoc || uploading} onClick={submit}>
+            <Button
+              type="button"
+              size="lg"
+              className="h-12"
+              disabled={!idDoc || idMatchesAddress === null || (idMatchesAddress === false && !mailDoc) || uploading}
+              onClick={submit}
+            >
               {uploading ? "Submitting…" : "Submit home check"}
             </Button>
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function DocumentPreview({ name, preview, alt }: { name: string; preview: string | null; alt: string }) {
+  return (
+    <div className="rounded-3xl bg-card p-4 ring-1 ring-foreground/10">
+      <p className="text-sm font-medium">{name}</p>
+      {preview ? (
+        <img src={preview} alt={alt} className="mt-3 max-h-80 w-full rounded-2xl object-contain" />
+      ) : (
+        <p className="mt-2 text-sm text-muted-foreground">PDF attached. Staff can open it during review.</p>
+      )}
     </div>
   );
 }

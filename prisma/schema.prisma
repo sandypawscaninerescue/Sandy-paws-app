@@ -250,6 +250,8 @@ model HomeCheck {
   verificationCode String    @map("verification_code")
   videoPath        String    @map("video_path")
   idDocPath        String    @map("id_doc_path")
+  idMatchesAddress Boolean   @default(true) @map("id_matches_address")
+  mailDocPath      String?   @map("mail_doc_path")
   status           String    @default("pending")
   reviewerNotes    String    @default("") @map("reviewer_notes")
   filesDeletedAt   DateTime? @map("files_deleted_at") @db.Timestamptz(6)

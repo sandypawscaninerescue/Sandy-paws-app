@@ -23,7 +23,7 @@ export async function reviewHomeCheck(_prev: ActionState, formData: FormData): P
 
   if (deleting && !row.filesDeletedAt) {
     try {
-      await deleteHomeCheckFiles(row.videoPath, row.idDocPath);
+      await deleteHomeCheckFiles(row.videoPath, row.idDocPath, row.mailDocPath);
     } catch (error) {
       console.error("homecheck delete", error instanceof Error ? error.message : error);
       return { error: "The files could not be deleted from storage. Nothing was marked deleted." };
