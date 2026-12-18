@@ -10,7 +10,6 @@ export function DogCard({
   sex,
   status,
   photoId,
-  sample,
 }: {
   href: string;
   name: string;
@@ -19,7 +18,6 @@ export function DogCard({
   sex: string;
   status: string;
   photoId?: string | null;
-  sample?: boolean;
 }) {
   return (
     <Link
@@ -41,7 +39,6 @@ export function DogCard({
         <p className="text-sm text-muted-foreground">
           {breed} · {ageLabel} · {sexLabel(sex)}
         </p>
-        {sample ? <p className="text-xs text-muted-foreground">Sample dog</p> : null}
       </div>
     </Link>
   );

@@ -54,7 +54,6 @@ export default async function StaffDogPage({
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 className="text-4xl">{dog.name}</h1>
           <StatusPill status={dog.status} />
-          {dog.isSample ? <span className="text-xs text-muted-foreground">Sample</span> : null}
         </div>
         {saved === "1" ? <p className="mt-3 rounded-xl bg-secondary px-3 py-2 text-sm">Saved.</p> : null}
       </div>

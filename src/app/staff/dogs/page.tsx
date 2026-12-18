@@ -75,7 +75,6 @@ export default async function StaffDogsPage({
               sex={dog.sex}
               status={dog.status}
               photoId={dog.photos[0]?.file.id}
-              sample={dog.isSample}
             />
           ))}
         </div>

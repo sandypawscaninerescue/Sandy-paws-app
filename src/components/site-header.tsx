@@ -29,6 +29,9 @@ function NavLinks({ user, onNavigate }: { user: HeaderUser; onNavigate?: () => v
       <Link href="/dogs" className={item} onClick={onNavigate}>
         Dogs
       </Link>
+      <Link href="/homecheck" className={item} onClick={onNavigate}>
+        Home check
+      </Link>
       {user?.role === "ADMIN" ? (
         <Link href="/staff" className={item} onClick={onNavigate}>
           Staff desk
@@ -91,7 +94,7 @@ export function SiteHeader({ user }: { user: HeaderUser }) {
           <PawMark />
           <span className="leading-tight">
             <span className="block font-heading text-lg">Sandy Paws</span>
-            <span className="block text-xs text-muted-foreground">Fort Lauderdale & Davie</span>
+            <span className="block text-xs text-muted-foreground">Canine Rescue</span>
           </span>
         </Link>
         <nav className="hidden items-center gap-1 md:flex">
