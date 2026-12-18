@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { HomeCheckStatus } from "@/components/home-check-status";
+import { AddressMatchBadge, HomeCheckStatus } from "@/components/home-check-status";
 import { prisma } from "@/lib/db";
 import { formatWhen } from "@/lib/format";
 
@@ -31,7 +31,7 @@ export default async function HomeChecksPage({
     <div>
       <h1 className="text-4xl">Home checks</h1>
       <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-        Live walkthroughs and ID or mail from adopters. Files stay in the private home-checks bucket until you delete them.
+        Live walkthroughs and photo IDs. Mail is included only when the ID address does not match the house. Files stay in the private home-checks bucket until you delete them.
       </p>
       <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
         {filters.map(([value, label]) => (
@@ -64,6 +64,9 @@ export default async function HomeChecksPage({
                 </span>
                 <span className="mt-1 block text-sm text-muted-foreground">
                   {row.petName} · {row.streetAddress}
+                </span>
+                <span className="mt-2 flex flex-wrap items-center gap-2">
+                  <AddressMatchBadge matches={row.idMatchesAddress} hasMail={Boolean(row.mailDocPath)} />
                 </span>
                 <span className="mt-1 block text-sm text-muted-foreground">
                   Code {row.verificationCode} · {formatWhen(row.createdAt)}

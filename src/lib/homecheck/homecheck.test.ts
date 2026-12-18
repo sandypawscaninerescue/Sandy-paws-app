@@ -25,7 +25,7 @@ import {
   signedUploadPutUrl,
 } from "./storage.ts";
 import { createChallenge, createUploadGrant, readChallenge, readUploadGrant } from "./token.ts";
-import { homeCheckFormSchema } from "./validation.ts";
+import { HOME_CHECK_PRIVACY_NOTE, HOME_CHECK_REASSURANCE, ID_ADDRESS_QUESTION, PRIOR_APPLICATION_CONFIRMATION, PRIOR_APPLICATION_NOTE, homeCheckFormSchema, mailDocumentRequirement, priorApplicationConfirmation } from "./validation.ts";
 
 process.env.BETTER_AUTH_SECRET ||= "home-check-test-secret";
 
@@ -113,11 +113,69 @@ test("the verification code is signed and cannot be swapped", () => {
       idDocPath: "11111111-1111-4111-8111-111111111111/id-document.jpg",
       videoType: "video/mp4",
       idDocType: "image/jpeg",
+      idMatchesAddress: true,
+      applicationSubmitted: true,
+      mailDocPath: null,
+      mailDocType: null,
     },
     Date.parse("2026-12-17T18:00:00Z"),
   );
   const parsed = readUploadGrant(grant, Date.parse("2026-12-17T18:00:00Z"));
   assert.equal(parsed?.code, challenge.code);
+  assert.equal(parsed?.idMatchesAddress, true);
+  assert.equal(parsed?.mailDocPath, null);
+
+  const mailGrant = createUploadGrant(
+    {
+      id: "11111111-1111-4111-8111-111111111111",
+      code: challenge.code,
+      dateLabel: challenge.dateLabel,
+      videoPath: "11111111-1111-4111-8111-111111111111/walkthrough.mp4",
+      idDocPath: "11111111-1111-4111-8111-111111111111/id-document.jpg",
+      videoType: "video/mp4",
+      idDocType: "image/jpeg",
+      idMatchesAddress: false,
+      applicationSubmitted: true,
+      mailDocPath: "11111111-1111-4111-8111-111111111111/mail-document.pdf",
+      mailDocType: "application/pdf",
+    },
+    Date.parse("2026-12-17T18:00:00Z"),
+  );
+  assert.equal(readUploadGrant(mailGrant, Date.parse("2026-12-17T18:00:00Z"))?.mailDocPath?.endsWith("/mail-document.pdf"), true);
+  const missingMail = createUploadGrant(
+    {
+      id: "11111111-1111-4111-8111-111111111111",
+      code: challenge.code,
+      dateLabel: challenge.dateLabel,
+      videoPath: "11111111-1111-4111-8111-111111111111/walkthrough.mp4",
+      idDocPath: "11111111-1111-4111-8111-111111111111/id-document.jpg",
+      videoType: "video/mp4",
+      idDocType: "image/jpeg",
+      idMatchesAddress: false,
+      applicationSubmitted: true,
+      mailDocPath: null,
+      mailDocType: null,
+    },
+    Date.parse("2026-12-17T18:00:00Z"),
+  );
+  assert.equal(readUploadGrant(missingMail, Date.parse("2026-12-17T18:00:00Z")), null);
+  const unconfirmed = createUploadGrant(
+    {
+      id: "11111111-1111-4111-8111-111111111111",
+      code: challenge.code,
+      dateLabel: challenge.dateLabel,
+      videoPath: "11111111-1111-4111-8111-111111111111/walkthrough.mp4",
+      idDocPath: "11111111-1111-4111-8111-111111111111/id-document.jpg",
+      videoType: "video/mp4",
+      idDocType: "image/jpeg",
+      idMatchesAddress: true,
+      applicationSubmitted: false,
+      mailDocPath: null,
+      mailDocType: null,
+    },
+    Date.parse("2026-12-17T18:00:00Z"),
+  );
+  assert.equal(readUploadGrant(unconfirmed, Date.parse("2026-12-17T18:00:00Z")), null);
   const dot = grant.lastIndexOf(".");
   const flipped = `${grant.slice(0, dot - 1)}${grant[dot - 1] === "a" ? "b" : "a"}${grant.slice(dot)}`;
   assert.equal(readUploadGrant(flipped, Date.parse("2026-12-17T18:00:00Z")), null);
@@ -141,6 +199,29 @@ test("adopter details are checked before upload", () => {
     petName: "",
   });
   assert.equal(missing.success, false);
+});
+
+test("a home check requires a prior adoption application", () => {
+  assert.equal(priorApplicationConfirmation(true).ok, true);
+  const missing = priorApplicationConfirmation(false);
+  assert.equal(missing.ok, false);
+  assert.equal(priorApplicationConfirmation(undefined).ok, false);
+  assert.equal(
+    PRIOR_APPLICATION_NOTE,
+    "You need to have already submitted an adoption application before doing a home check.",
+  );
+  assert.equal(
+    PRIOR_APPLICATION_CONFIRMATION,
+    "I have already submitted an adoption application to Sandy Paws Canine Rescue.",
+  );
+});
+
+test("mail is required only when the ID address does not match", () => {
+  assert.equal(mailDocumentRequirement({ idMatchesAddress: true, hasMail: false }).ok, true);
+  assert.equal(mailDocumentRequirement({ idMatchesAddress: false, hasMail: true }).ok, true);
+  const blocked = mailDocumentRequirement({ idMatchesAddress: false, hasMail: false });
+  assert.equal(blocked.ok, false);
+  if (!blocked.ok) assert.match(blocked.error, /piece of mail/);
 });
 
 test("signed upload and download URLs stay on the service role", async () => {
@@ -186,7 +267,17 @@ test("the walkthrough recorder has no file input", () => {
   const flow = readFileSync(path.join(import.meta.dirname, "../../components/home-check-flow.tsx"), "utf8");
   assert.match(flow, /type="file"/);
   assert.doesNotMatch(flow, /accept="[^"]*video/);
-  assert.match(flow, /Your video and ID\/mail are stored privately/);
+  assert.match(flow, /PRIOR_APPLICATION_NOTE/);
+  assert.match(flow, /PRIOR_APPLICATION_CONFIRMATION/);
+  assert.match(flow, /HOME_CHECK_PRIVACY_NOTE/);
+  assert.match(flow, /ID_ADDRESS_QUESTION/);
+  assert.match(HOME_CHECK_PRIVACY_NOTE, /photo ID are stored privately/);
+  assert.match(ID_ADDRESS_QUESTION, /address on your ID match the address you're verifying/);
+  assert.match(recorder, /HOME_CHECK_REASSURANCE/);
+  assert.equal(
+    HOME_CHECK_REASSURANCE,
+    "Don't worry about a messy house — we don't care about mess. We're only looking for animals in poor condition, infestations, and extreme hoarding.",
+  );
 });
 
 test("home check SQL enables RLS and a private bucket", () => {
@@ -205,4 +296,16 @@ test("home check SQL enables RLS and a private bucket", () => {
   assert.match(supabaseSql, /home-checks', false, 52428800/);
   assert.doesNotMatch(supabaseSql, /CREATE POLICY/i);
   assert.match(supabaseSql, /REVOKE ALL ON TABLE public\.home_checks FROM anon/);
+  const mailSql = readFileSync(
+    path.join(import.meta.dirname, "../../../supabase/migrations/20261218_home_check_address_mail.sql"),
+    "utf8",
+  );
+  const mailPrismaSql = readFileSync(
+    path.join(import.meta.dirname, "../../../prisma/migrations/20261218051000_home_check_address_mail/migration.sql"),
+    "utf8",
+  );
+  assert.equal(mailSql, mailPrismaSql);
+  assert.match(mailSql, /ADD COLUMN IF NOT EXISTS id_matches_address boolean NOT NULL DEFAULT true/);
+  assert.match(mailSql, /ADD COLUMN IF NOT EXISTS mail_doc_path text/);
+  assert.match(mailSql, /id_matches_address OR mail_doc_path IS NOT NULL/);
 });

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { SwitchCamera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MAX_RECORDING_MS, MAX_VIDEO_BYTES } from "@/lib/homecheck/constants";
+import { HOME_CHECK_REASSURANCE } from "@/lib/homecheck/validation";
 import {
   type CameraFacing,
   baseMime,
@@ -255,6 +256,7 @@ export function WalkthroughRecorder({
         <p className="text-sm">{dateLabel} · Eastern Time</p>
       </div>
       <p className="text-sm leading-6">{instruction}</p>
+      <p className="text-sm leading-6 text-muted-foreground">{HOME_CHECK_REASSURANCE}</p>
       <p className="text-sm text-muted-foreground">
         Record live in this page. Recording stops at 4:00. Gallery uploads aren&apos;t available for the walkthrough.
       </p>
