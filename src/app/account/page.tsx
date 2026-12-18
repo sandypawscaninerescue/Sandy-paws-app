@@ -57,7 +57,11 @@ export default async function AccountPage() {
         <div className="rounded-3xl bg-card p-6 ring-1 ring-foreground/10">
           <h2 className="text-2xl">No dog is linked to this email yet</h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            We match on the email from your application and your signed contract. If you used a different address, write hello@sandypaws.example and staff can connect them.
+            We match on the email from your application and your signed contract. If you used a different address, write{" "}
+            <a href="mailto:sandypawscaninerescue@gmail.com" className="font-medium text-lagoon underline underline-offset-4">
+              sandypawscaninerescue@gmail.com
+            </a>{" "}
+            and staff can connect them.
           </p>
         </div>
       ) : (
