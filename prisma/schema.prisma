@@ -255,6 +255,8 @@ model HomeCheck {
   status           String    @default("pending")
   reviewerNotes    String    @default("") @map("reviewer_notes")
   filesDeletedAt   DateTime? @map("files_deleted_at") @db.Timestamptz(6)
+  approvalEmailSentAt DateTime? @map("approval_email_sent_at") @db.Timestamptz(6)
+  approvalEmailStatus String @default("") @map("approval_email_status")
 
   @@index([status, createdAt(sort: Desc)], map: "home_checks_status_created_at_idx")
   @@index([createdAt(sort: Desc)], map: "home_checks_created_at_idx")

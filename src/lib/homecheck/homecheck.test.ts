@@ -308,4 +308,16 @@ test("home check SQL enables RLS and a private bucket", () => {
   assert.match(mailSql, /ADD COLUMN IF NOT EXISTS id_matches_address boolean NOT NULL DEFAULT true/);
   assert.match(mailSql, /ADD COLUMN IF NOT EXISTS mail_doc_path text/);
   assert.match(mailSql, /id_matches_address OR mail_doc_path IS NOT NULL/);
+  const emailSql = readFileSync(
+    path.join(import.meta.dirname, "../../../supabase/migrations/20261219_home_check_approval_email.sql"),
+    "utf8",
+  );
+  const emailPrismaSql = readFileSync(
+    path.join(import.meta.dirname, "../../../prisma/migrations/20261219060000_home_check_approval_email/migration.sql"),
+    "utf8",
+  );
+  assert.equal(emailSql, emailPrismaSql);
+  assert.match(emailSql, /ADD COLUMN IF NOT EXISTS approval_email_sent_at timestamp\(6\) with time zone/);
+  assert.match(emailSql, /ADD COLUMN IF NOT EXISTS approval_email_status text NOT NULL DEFAULT ''/);
+  assert.match(emailSql, /approval_email_status IN \('', 'sending', 'sent', 'failed'\)/);
 });
