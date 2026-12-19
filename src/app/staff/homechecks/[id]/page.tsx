@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HomeCheckReview } from "@/components/home-check-review";
-import { AddressMatchBadge, HomeCheckStatus } from "@/components/home-check-status";
+import { AddressMatchBadge, ApprovalEmailStatus, HomeCheckStatus } from "@/components/home-check-status";
 import { prisma } from "@/lib/db";
 import { formatWhen } from "@/lib/format";
 import { SIGNED_DOWNLOAD_SECONDS } from "@/lib/homecheck/constants";
@@ -62,6 +62,7 @@ export default async function HomeCheckDetailPage({
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <h1 className="text-4xl">{row.adopterName}</h1>
           <HomeCheckStatus status={row.status} />
+          <ApprovalEmailStatus status={row.approvalEmailStatus} />
           <AddressMatchBadge matches={row.idMatchesAddress} hasMail={Boolean(row.mailDocPath)} />
         </div>
         <p className="mt-2 text-sm text-muted-foreground">{row.adopterEmail} · {row.adopterPhone}</p>

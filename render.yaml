@@ -50,3 +50,9 @@ services:
         sync: false
       - key: GMAIL_QUERY
         sync: false
+      - key: HOME_CHECK_APPROVAL_EMAIL
+        value: "false"
+      - key: GMAIL_SMTP_USER
+        value: sandypawscaninerescue@gmail.com
+      - key: GMAIL_SMTP_APP_PASSWORD
+        sync: false

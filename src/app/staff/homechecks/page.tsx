@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AddressMatchBadge, HomeCheckStatus } from "@/components/home-check-status";
+import { AddressMatchBadge, ApprovalEmailStatus, HomeCheckStatus } from "@/components/home-check-status";
 import { prisma } from "@/lib/db";
 import { formatWhen } from "@/lib/format";
 
@@ -60,7 +60,10 @@ export default async function HomeChecksPage({
               >
                 <span className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium">{row.adopterName}</span>
-                  <HomeCheckStatus status={row.status} />
+                  <span className="flex flex-wrap items-center gap-2">
+                    <HomeCheckStatus status={row.status} />
+                    <ApprovalEmailStatus status={row.approvalEmailStatus} />
+                  </span>
                 </span>
                 <span className="mt-1 block text-sm text-muted-foreground">
                   {row.petName} · {row.streetAddress}
