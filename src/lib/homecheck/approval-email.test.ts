@@ -48,12 +48,19 @@ test("the approval email uses the first name and omits private home check detail
   assert.match(message.from, /Sandy Paws Canine Rescue/);
   assert.match(message.text, /^Hi Jordan,/);
   assert.match(message.text, /home check with Sandy Paws Canine Rescue/);
-  assert.match(message.text, /it was approved/);
-  assert.match(message.text, /We will be in touch about next steps/);
+  assert.match(message.text, /it was approved!/);
+  assert.match(
+    message.text,
+    /To pick up your new pet, please contact us at \(754\) 610-8684 or sandypawscaninerescue@gmail.com, or visit us at one of our upcoming events: https:\/\/spcrfl\.org\/events-1/,
+  );
+  assert.doesNotMatch(message.text, /We will be in touch about next steps/);
+  assert.doesNotMatch(message.html, /We will be in touch about next steps/);
+  assert.match(message.html, /https:\/\/spcrfl\.org\/events-1/);
   assert.match(message.text, /Desiree Remington/);
   assert.match(message.text, /Sandy Paws Canine Rescue/);
   assert.match(message.text, /spcrfl\.org/);
   assert.match(message.text, /\(754\) 610-8684/);
+  assert.match(message.text, /Warmly,\nDesiree Remington\nSandy Paws Canine Rescue\nspcrfl\.org\n\(754\) 610-8684$/);
   assert.equal(
     approvalEmailContainsPrivateDetail(message, [
       "4180 SW 64th Avenue",
@@ -92,6 +99,9 @@ test("a dummy SMTP send delivers the approval email once", async () => {
     assert.equal(parsed.to[0]?.address, "dummy.adopter@example.com");
     assert.equal(parsed.subject, APPROVAL_EMAIL_SUBJECT);
     assert.match(parsed.text, /Hi Casey,/);
+    assert.match(parsed.text, /it was approved!/);
+    assert.match(parsed.text, /https:\/\/spcrfl\.org\/events-1/);
+    assert.doesNotMatch(parsed.text, /We will be in touch about next steps/);
     assert.equal(parsed.replyTo?.[0]?.address, RESCUE_MAILBOX);
   };
 

@@ -59,9 +59,9 @@ export function buildHomeCheckApprovalEmail(input: { adopterName: string; adopte
   const text = [
     hello,
     "",
-    "Thank you for completing your home check with Sandy Paws Canine Rescue. We're happy to let you know that it was approved.",
+    "Thank you for completing your home check with Sandy Paws Canine Rescue. We're happy to let you know that it was approved!",
     "",
-    "We will be in touch about next steps.",
+    "To pick up your new pet, please contact us at (754) 610-8684 or sandypawscaninerescue@gmail.com, or visit us at one of our upcoming events: https://spcrfl.org/events-1",
     "",
     "Warmly,",
     "Desiree Remington",
@@ -71,8 +71,8 @@ export function buildHomeCheckApprovalEmail(input: { adopterName: string; adopte
   ].join("\n");
   const html = [
     `<p>${escapeHtml(hello)}</p>`,
-    "<p>Thank you for completing your home check with Sandy Paws Canine Rescue. We're happy to let you know that it was approved.</p>",
-    "<p>We will be in touch about next steps.</p>",
+    "<p>Thank you for completing your home check with Sandy Paws Canine Rescue. We're happy to let you know that it was approved!</p>",
+    `<p>To pick up your new pet, please contact us at (754) 610-8684 or ${RESCUE_MAILBOX}, or visit us at one of our upcoming events: <a href="https://spcrfl.org/events-1">https://spcrfl.org/events-1</a></p>`,
     "<p>Warmly,<br>Desiree Remington<br>Sandy Paws Canine Rescue<br>spcrfl.org<br>(754) 610-8684</p>",
   ].join("");
 
