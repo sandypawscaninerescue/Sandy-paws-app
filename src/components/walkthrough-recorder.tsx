@@ -245,7 +245,7 @@ export function WalkthroughRecorder({
     await beginPreview(next);
   }
 
-  const instruction = `Start outside showing your house number clearly while saying today's date and code ${code} aloud, then walk through the main living areas and yard.`;
+  const instruction = `Start outside showing your house number clearly while saying today's date and code ${code} aloud. Go room by room — we need to see the entire house, not just the common areas.`;
   const showingPreview = Boolean(video && previewUrl && phase === "recorded");
 
   return (
