@@ -274,6 +274,11 @@ test("the walkthrough recorder has no file input", () => {
   assert.match(HOME_CHECK_PRIVACY_NOTE, /photo ID are stored privately/);
   assert.match(ID_ADDRESS_QUESTION, /address on your ID match the address you're verifying/);
   assert.match(recorder, /HOME_CHECK_REASSURANCE/);
+  assert.match(
+    recorder,
+    /Go room by room — we need to see the entire house, not just the common areas\./,
+  );
+  assert.doesNotMatch(recorder, /main living areas/);
   assert.equal(
     HOME_CHECK_REASSURANCE,
     "Don't worry about a messy house — we don't care about mess. We're only looking for animals in poor condition, infestations, and extreme hoarding.",
