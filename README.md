@@ -84,6 +84,9 @@ Sam Okonkwo’s application for Mango is already imported and has no login yet. 
 | `GMAIL_CLIENT_SECRET` | no | OAuth client secret |
 | `GMAIL_REFRESH_TOKEN` | no | Offline access to the rescue mailbox |
 | `GMAIL_QUERY` | no | Overrides the default GoDaddy subject search |
+| `HOME_CHECK_APPROVAL_EMAIL` | no | Off unless set to `true`. When on, approving a home check emails the adopter once |
+| `GMAIL_SMTP_USER` | no | Gmail address that sends the approval email. Defaults to `sandypawscaninerescue@gmail.com` |
+| `GMAIL_SMTP_APP_PASSWORD` | no | Gmail app password for that mailbox. Needed only when approval email is turned on |
 
 ## Applications from the GoDaddy form
 
@@ -272,7 +275,9 @@ A host whose name starts with `homecheck.` (for example `homecheck.sandy-paws.on
 
 Staff use the same login as the rest of the desk, then open **Home checks** (`/staff/homechecks`). They can approve, reject, delete the video and ID, or approve and delete the files in one click. There is no separate home-check password.
 
-`supabase/migrations/20261217_home_checks.sql` creates the table, turns on row level security with no public policies, and creates the private bucket. `prisma migrate deploy` runs the same SQL on deploy. No new environment variables. Production already has `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `STORAGE_DRIVER=supabase`.
+When `HOME_CHECK_APPROVAL_EMAIL=true`, Approve emails the adopter once at the address they entered on the form. The message says the home check was approved and how to pick up the pet: call (754) 610-8684, email `sandypawscaninerescue@gmail.com`, or visit https://spcrfl.org/events-1. It is signed by Desiree Remington and uses reply-to `sandypawscaninerescue@gmail.com`. The email does not include the street address, ID numbers, video links, or ID images. A send failure is logged, the approval still stands, and staff see **Approval email sent** or **Approval email failed** on the submission. Clicking Approve again, or deleting the ID and video later, does not send a second email. Reject sends nothing. Leave the flag off until the owner approves the wording.
+
+`supabase/migrations/20261217_home_checks.sql` creates the table, turns on row level security with no public policies, and creates the private bucket. Later home-check migrations add the mail columns and the approval-email status. `prisma migrate deploy` runs the same SQL on deploy. Production already has `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `STORAGE_DRIVER=supabase`. Approval email also needs `GMAIL_SMTP_APP_PASSWORD` before the flag is turned on.
 
 ## Scripts
 

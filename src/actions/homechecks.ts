@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { notifyHomeCheckApproved } from "@/lib/homecheck/approval-notify";
 import { deleteHomeCheckFiles } from "@/lib/homecheck/storage";
 import { requireStaff } from "@/lib/session";
 import { type ActionState, textField } from "@/lib/validators";
@@ -39,6 +40,14 @@ export async function reviewHomeCheck(_prev: ActionState, formData: FormData): P
       ...(deleting && !row.filesDeletedAt ? { filesDeletedAt: new Date() } : {}),
     },
   });
+
+  if (approving) {
+    try {
+      await notifyHomeCheckApproved(id);
+    } catch (error) {
+      console.error("homecheck approval email", error instanceof Error ? error.message : error);
+    }
+  }
 
   revalidatePath("/staff");
   revalidatePath("/staff/homechecks");

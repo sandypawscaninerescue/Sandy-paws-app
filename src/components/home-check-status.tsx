@@ -13,6 +13,24 @@ export function AddressMatchBadge({ matches, hasMail }: { matches: boolean; hasM
   );
 }
 
+export function ApprovalEmailStatus({ status }: { status: string }) {
+  if (status === "sent") {
+    return (
+      <span className="inline-flex items-center rounded-full bg-[#e7f0df] px-2.5 py-1 text-xs font-semibold text-[#34562e]">
+        Approval email sent
+      </span>
+    );
+  }
+  if (status === "failed") {
+    return (
+      <span className="inline-flex items-center rounded-full bg-[#f8e4e0] px-2.5 py-1 text-xs font-semibold text-[#8d3328]">
+        Approval email failed
+      </span>
+    );
+  }
+  return null;
+}
+
 export function HomeCheckStatus({ status }: { status: string }) {
   const label = status === "approved" ? "Approved" : status === "rejected" ? "Rejected" : "Pending";
   const tone =
