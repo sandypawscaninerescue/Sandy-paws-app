@@ -85,8 +85,10 @@ Sam Okonkwo’s application for Mango is already imported and has no login yet. 
 | `GMAIL_REFRESH_TOKEN` | no | Offline access to the rescue mailbox |
 | `GMAIL_QUERY` | no | Overrides the default GoDaddy subject search |
 | `HOME_CHECK_APPROVAL_EMAIL` | no | Off unless set to `true`. When on, approving a home check emails the adopter once |
-| `GMAIL_SMTP_USER` | no | Gmail address that sends the approval email. Defaults to `sandypawscaninerescue@gmail.com` |
-| `GMAIL_SMTP_APP_PASSWORD` | no | Gmail app password for that mailbox. Needed only when approval email is turned on |
+| `APPS_SCRIPT_MAIL_URL` | no | HTTPS URL of the Google Apps Script web app that sends the approval email. Used when set |
+| `APPS_SCRIPT_MAIL_SECRET` | no | Shared secret posted with each approval email. Required when `APPS_SCRIPT_MAIL_URL` is set |
+| `GMAIL_SMTP_USER` | no | Gmail address for the SMTP fallback. Defaults to `sandypawscaninerescue@gmail.com` |
+| `GMAIL_SMTP_APP_PASSWORD` | no | Gmail app password. Used only when `APPS_SCRIPT_MAIL_URL` is unset |
 
 ## Applications from the GoDaddy form
 
@@ -277,7 +279,11 @@ Staff use the same login as the rest of the desk, then open **Home checks** (`/s
 
 When `HOME_CHECK_APPROVAL_EMAIL=true`, Approve emails the adopter once at the address they entered on the form. The message says the home check was approved and how to pick up the pet: call (754) 610-8684, email `sandypawscaninerescue@gmail.com`, or visit https://spcrfl.org/events-1. It is signed by Desiree Remington and uses reply-to `sandypawscaninerescue@gmail.com`. The email does not include the street address, ID numbers, video links, or ID images. A send failure is logged, the approval still stands, and staff see **Approval email sent** or **Approval email failed** on the submission. Clicking Approve again, or deleting the ID and video later, does not send a second email. Reject sends nothing. Leave the flag off until the owner approves the wording.
 
-`supabase/migrations/20261217_home_checks.sql` creates the table, turns on row level security with no public policies, and creates the private bucket. Later home-check migrations add the mail columns and the approval-email status. `prisma migrate deploy` runs the same SQL on deploy. Production already has `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `STORAGE_DRIVER=supabase`. Approval email also needs `GMAIL_SMTP_APP_PASSWORD` before the flag is turned on.
+The send is an HTTPS POST to a Google Apps Script web app when `APPS_SCRIPT_MAIL_URL` is set (`APPS_SCRIPT_MAIL_SECRET` goes in the JSON body). Render's free plan blocks outbound SMTP, which is why that path timed out. When the URL is unset, the app falls back to Gmail SMTP. The subject and body stay the same either way.
+
+`supabase/migrations/20261217_home_checks.sql` creates the table, turns on row level security with no public policies, and creates the private bucket. Later home-check migrations add the mail columns and the approval-email status. `prisma migrate deploy` runs the same SQL on deploy. Production already has `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `STORAGE_DRIVER=supabase`. On Render, set `APPS_SCRIPT_MAIL_URL` and `APPS_SCRIPT_MAIL_SECRET` before turning the flag on. `GMAIL_SMTP_APP_PASSWORD` is only needed on a host that can open SMTP.
+
+Approved home checks that never recorded a send can be emailed once with `npm run approval-email:backfill`. `--dry-run` prints a count and first names only. The script reads `DATABASE_URL` (the Supabase Postgres connection), checks again that `approval_email_sent_at` is still null, sends with the same mailer, then sets `approval_email_sent_at` and `approval_email_status`.
 
 ## Scripts
 
@@ -288,4 +294,6 @@ npm run lint
 npm run db:deploy    # create or update tables on Postgres
 npm run staff:create # one staff login from STAFF_NAME, STAFF_EMAIL, STAFF_PASSWORD
 npm run db:seed      # fictional dogs, for practice only
+npx tsx scripts/backfill-approval-emails.ts --dry-run
+npx tsx scripts/backfill-approval-emails.ts
 ```

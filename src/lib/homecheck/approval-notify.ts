@@ -4,11 +4,47 @@ import {
   deliverHomeCheckApprovalEmail,
   type ApprovalEmailResult,
 } from "@/lib/homecheck/approval-email";
-import { createGmailSmtpSender, type MailSender } from "@/lib/homecheck/approval-mailer";
+import { createApprovalMailSender, type MailSender } from "@/lib/homecheck/approval-mailer";
+
+/** Claim, mark sent, and mark failed. Shared by Approve and the one-time backfill. */
+export function approvalEmailDelivery(send: MailSender) {
+  return {
+    claim: async (homeCheckId: string) => {
+      const claimed = await prisma.homeCheck.updateMany({
+        where: {
+          id: homeCheckId,
+          approvalEmailSentAt: null,
+          approvalEmailStatus: { in: ["", "failed"] },
+        },
+        data: { approvalEmailStatus: "sending" },
+      });
+      return claimed.count === 1;
+    },
+    markSent: async (homeCheckId: string) => {
+      await prisma.homeCheck.update({
+        where: { id: homeCheckId },
+        data: {
+          approvalEmailStatus: "sent",
+          approvalEmailSentAt: new Date(),
+        },
+      });
+    },
+    markFailed: async (homeCheckId: string) => {
+      await prisma.homeCheck.updateMany({
+        where: {
+          id: homeCheckId,
+          approvalEmailSentAt: null,
+        },
+        data: { approvalEmailStatus: "failed" },
+      });
+    },
+    send,
+  };
+}
 
 export async function notifyHomeCheckApproved(
   id: string,
-  send: MailSender = createGmailSmtpSender(),
+  send: MailSender = createApprovalMailSender(),
 ): Promise<ApprovalEmailResult> {
   if (!approvalEmailEnabled()) return "skipped";
   try {
@@ -26,36 +62,7 @@ export async function notifyHomeCheckApproved(
 
     return await deliverHomeCheckApprovalEmail(row, {
       enabled: approvalEmailEnabled(),
-      claim: async (homeCheckId) => {
-        const claimed = await prisma.homeCheck.updateMany({
-          where: {
-            id: homeCheckId,
-            approvalEmailSentAt: null,
-            approvalEmailStatus: { in: ["", "failed"] },
-          },
-          data: { approvalEmailStatus: "sending" },
-        });
-        return claimed.count === 1;
-      },
-      markSent: async (homeCheckId) => {
-        await prisma.homeCheck.update({
-          where: { id: homeCheckId },
-          data: {
-            approvalEmailStatus: "sent",
-            approvalEmailSentAt: new Date(),
-          },
-        });
-      },
-      markFailed: async (homeCheckId) => {
-        await prisma.homeCheck.updateMany({
-          where: {
-            id: homeCheckId,
-            approvalEmailSentAt: null,
-          },
-          data: { approvalEmailStatus: "failed" },
-        });
-      },
-      send,
+      ...approvalEmailDelivery(send),
     });
   } catch (error) {
     console.error("homecheck approval email", id, error instanceof Error ? error.message : error);
